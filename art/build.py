@@ -1,0 +1,69 @@
+"""Builds one chassis:  tools/blender.sh --background --python art/build.py -- <chassis> [options]
+
+  --variant X     use art/chassis/<chassis>_<X>.py (gate-1 silhouette variants)
+  --pose NAME     leave the scene in this pose (default stand)
+  --review        write review sheets to art/out/<chassis>[_<variant>]/
+  --export        write assets/mechs/<chassis>.glb
+  --keep-blend    save art/out/<chassis>[_<variant>]/<chassis>.blend to look at in Blender
+
+Exit codes: 0 ok, 1 error, 3 validation failed.
+"""
+import argparse
+import importlib
+import os
+import sys
+import time
+import traceback
+
+ART = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(ART)
+sys.path.insert(0, ART)
+
+
+def main(argv):
+    import bpy
+    from mechkit import export, rig as rigmod
+
+    p = argparse.ArgumentParser(prog="build.py")
+    p.add_argument("chassis")
+    p.add_argument("--variant")
+    p.add_argument("--pose", default="stand")
+    p.add_argument("--review", action="store_true")
+    p.add_argument("--export", action="store_true")
+    p.add_argument("--keep-blend", action="store_true")
+    a = p.parse_args(argv)
+
+    t0 = time.time()
+    tag = a.chassis + (f"_{a.variant}" if a.variant else "")
+    module = importlib.import_module(f"chassis.{tag}")
+    out = os.path.join(ART, "out", tag)
+
+    rigmod.reset_scene()
+    rig = rigmod.load(module.MODEL, getattr(module, "RIG_OVERRIDES", None))
+    module.build(rig)
+    print(f"BUILD {tag}: {len(rig.parts)} parts in {time.time() - t0:.1f} s")
+
+    if a.export:
+        if a.variant:
+            raise SystemExit("--export is for the chassis itself, not a variant")
+        path = export.write_glb(rig, os.path.join(ROOT, "assets", "mechs", a.chassis + ".glb"))
+        print(f"EXPORT {os.path.relpath(path, ROOT)} ({os.path.getsize(path) // 1024} KiB)")
+    rig.apply_pose(a.pose)
+    if a.keep_blend:
+        os.makedirs(out, exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, a.chassis + ".blend"))
+    return 0
+
+
+if __name__ == "__main__":
+    code = 1
+    try:
+        code = main(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    except SystemExit as e:
+        code = e.code if isinstance(e.code, int) else 1
+        if not isinstance(e.code, int) and e.code:
+            print(e.code)
+    except Exception:
+        traceback.print_exc()
+    sys.stdout.flush()
+    os._exit(code)

@@ -33,3 +33,4 @@ TestResults/
 
 # Mech art pipeline outputs (review sheets, .blend files, captures)
 art/out/
+__pycache__/

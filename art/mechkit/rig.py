@@ -1,0 +1,139 @@
+"""The rig a chassis is modelled against: joint empties from art/rigdata, poses, and part registration.
+
+Frames. The game (Godot) is +Y up, forward -Z, left -X; Blender is +Z up, forward +Y, left -X. A Godot vector
+(x, y, z) is the Blender vector (x, -z, y). The same mapping holds inside every joint's local frame, so a thigh that
+hangs along Godot -Y hangs along Blender -Z. Everything is in true metres at the chassis' size.
+
+A part is a rigid mesh that follows exactly one joint. Its object transform is identity under that joint (the mesh
+data is in the joint's frame), and its name is <Joint>__<Section>__<name>[__wreck]: the contract the game parses
+(src/IronFeud.Logic/Mech/PartName.cs).
+"""
+import json
+import os
+
+import bpy
+from mathutils import Matrix, Quaternion, Vector
+
+ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RIGDATA = os.path.join(ART, "rigdata")
+SECTIONS = ("Torso", "TorsoLeft", "TorsoRight", "ArmLeft", "ArmRight", "LegLeft", "LegRight", "Cockpit", "None")
+IDENTITY = Matrix.Identity(4)
+
+
+def to_blender(v):
+    """A Godot vector as a Blender vector."""
+    return Vector((v[0], -v[2], v[1]))
+
+
+def to_godot(v):
+    return Vector((v[0], v[2], -v[1]))
+
+
+def quat_to_blender(q):
+    """A Godot quaternion [x, y, z, w] as a Blender quaternion."""
+    return Quaternion((q[3], q[0], -q[2], q[1]))
+
+
+def reset_scene():
+    """An empty scene with nothing in it: no default cube, camera or light."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def side_section(prefix, joint):
+    """'Leg' + joint 'KneeL' -> 'LegLeft'."""
+    return prefix + ("Left" if joint.endswith("L") else "Right")
+
+
+class Rig:
+    def __init__(self, data):
+        self.data = data
+        self.model = data["model"]
+        self.scale = data["scale"]
+        self.joints = {}
+        self.mounts = []
+        self.parts = []
+        # Pairs of part names (frozensets) that are allowed to intersect: a drum inside its socket.
+        self.allow_clip = set()
+        self.pose = None
+        self._collection = bpy.context.scene.collection
+        for j in data["joints"]:
+            empty = bpy.data.objects.new("Joint__" + j["name"], None)
+            empty.empty_display_type = "ARROWS"
+            empty.empty_display_size = 0.4
+            self._collection.objects.link(empty)
+            if j["parent"]:
+                empty.parent = self.joints[j["parent"]]
+                empty.matrix_parent_inverse = IDENTITY
+            self.joints[j["name"]] = empty
+        self.apply_pose("stand")
+        for m in data["mounts"]:
+            empty = bpy.data.objects.new(f"Mount__{m['index']}", None)
+            empty.empty_display_type = "SINGLE_ARROW"
+            empty.empty_display_size = 0.8
+            self._collection.objects.link(empty)
+            empty.parent = self.joints[m["joint"]]
+            empty.matrix_parent_inverse = IDENTITY
+            empty.location = to_blender(m["pos"])  # mount positions are local to their joint
+            empty["hardpoint"] = m["hardpoint"]
+            empty["weapon"] = m["weapon"]
+            self.mounts.append(empty)
+        bpy.context.view_layer.update()
+
+    def joint_world(self, pose, name):
+        t = self.data["poses"][pose]["joints"][name]
+        return Matrix.Translation(to_blender(t["pos"])) @ quat_to_blender(t["rot"]).to_matrix().to_4x4()
+
+    def apply_pose(self, name):
+        """Moves every joint (and so every part) to a named pose from the solver."""
+        world = {j["name"]: self.joint_world(name, j["name"]) for j in self.data["joints"]}
+        for j in self.data["joints"]:
+            obj = self.joints[j["name"]]
+            parent = world[j["parent"]] if j["parent"] else IDENTITY
+            obj.matrix_basis = parent.inverted() @ world[j["name"]]
+        self.pose = name
+        bpy.context.view_layer.update()
+
+    def local(self, joint, godot_world_point):
+        """A stand-pose world point (Godot axes) in that joint's local frame (Blender axes)."""
+        return self.joint_world("stand", joint).inverted() @ to_blender(godot_world_point)
+
+    def child_offset(self, joint, child):
+        """Where a child joint sits in its parent's frame: the rest offset, the same in every pose."""
+        return (self.joint_world("stand", joint).inverted() @ self.joint_world("stand", child)).translation
+
+    def part(self, joint, section, name, obj, wreck=False, space="world"):
+        """Registers a mesh object as a part of a joint.
+
+        space="world": the object is where it should be in the current pose; it keeps that place.
+        space="local": the object's coordinates are already in the joint's frame.
+        Either way the transform is baked into the mesh and the object ends with an identity transform under the joint.
+        """
+        if joint not in self.joints:
+            raise ValueError(f"unknown joint '{joint}' for part '{name}'")
+        if section not in SECTIONS:
+            raise ValueError(f"unknown section '{section}' for part '{name}'")
+        if obj.type != "MESH":
+            raise ValueError(f"part '{name}' is a {obj.type}, not a mesh")
+        target = self.joints[joint]
+        bpy.context.view_layer.update()
+        bake = obj.matrix_world.copy() if space == "local" else target.matrix_world.inverted() @ obj.matrix_world
+        obj.data.transform(bake)
+        obj.data.update()
+        obj.parent = target
+        obj.matrix_parent_inverse = IDENTITY
+        obj.matrix_basis = IDENTITY
+        obj.name = f"{joint}__{section}__{name}" + ("__wreck" if wreck else "")
+        obj.data.name = obj.name
+        self.parts.append(obj)
+        bpy.context.view_layer.update()
+        return obj
+
+
+def load(model, overrides=None):
+    """Builds the rig for a chassis ('Harrow') in the current scene, standing."""
+    path = os.path.join(RIGDATA, model.lower() + ".json")
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if overrides:
+        raise NotImplementedError("rig overrides arrive with the gate-1 variants")
+    return Rig(data)

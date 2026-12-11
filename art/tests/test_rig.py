@@ -1,0 +1,96 @@
+import unittest
+
+import bpy
+from mathutils import Matrix, Vector
+
+from mechkit import rig as rigmod
+
+
+def near(a, b, tol=1e-4):
+    return (Vector(a) - Vector(b)).length <= tol
+
+
+class AxisConvention(unittest.TestCase):
+    def test_godot_forward_is_blender_plus_y(self):
+        self.assertTrue(near(rigmod.to_blender((0, 0, -1)), (0, 1, 0)))
+
+    def test_godot_left_stays_minus_x_and_up_becomes_z(self):
+        self.assertTrue(near(rigmod.to_blender((-1, 0, 0)), (-1, 0, 0)))
+        self.assertTrue(near(rigmod.to_blender((0, 1, 0)), (0, 0, 1)))
+
+    def test_round_trip(self):
+        v = (1.5, -2.0, 0.25)
+        self.assertTrue(near(rigmod.to_godot(rigmod.to_blender(v)), v))
+
+
+class LoadHarrow(unittest.TestCase):
+    def setUp(self):
+        rigmod.reset_scene()
+        self.rig = rigmod.load("Harrow")
+
+    def test_every_joint_has_an_empty(self):
+        names = {j["name"] for j in self.rig.data["joints"]}
+        self.assertEqual(names, set(self.rig.joints))
+        self.assertEqual(self.rig.joints["KneeL"].name, "Joint__KneeL")
+        self.assertIs(self.rig.joints["KneeL"].parent, self.rig.joints["HipL"])
+
+    def test_knee_hangs_one_thigh_below_the_hip(self):
+        hip = self.rig.joints["HipL"].matrix_world.translation
+        knee = self.rig.joints["KneeL"].matrix_world.translation
+        ankle = self.rig.joints["AnkleL"].matrix_world.translation
+        # HarrowBody: L1 2.95, L2 3.05 at scale 1.15
+        self.assertAlmostEqual((hip - knee).length, 2.95 * self.rig.data["scale"], places=2)
+        self.assertAlmostEqual((knee - ankle).length, 3.05 * self.rig.data["scale"], places=2)
+        self.assertGreater(hip.z, knee.z)  # up is +Z in Blender
+
+    def test_left_side_is_minus_x(self):
+        self.assertLess(self.rig.joints["ElbowL"].matrix_world.translation.x, -1.0)
+        self.assertGreater(self.rig.joints["ElbowR"].matrix_world.translation.x, 1.0)
+
+    def test_pose_round_trip(self):
+        before = {n: o.matrix_world.copy() for n, o in self.rig.joints.items()}
+        self.rig.apply_pose("twist_l")
+        moved = (self.rig.joints["ElbowL"].matrix_world.translation - before["ElbowL"].translation).length
+        self.assertGreater(moved, 0.5)
+        self.rig.apply_pose("stand")
+        for n, o in self.rig.joints.items():
+            self.assertTrue(near(o.matrix_world.translation, before[n].translation), n)
+
+    def test_world_part_keeps_its_place_and_gets_an_identity_transform(self):
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(-3.0, 0.5, 9.0))
+        cube = bpy.context.active_object
+        part = self.rig.part("Torso", "TorsoLeft", "block", cube)
+        self.assertEqual(part.name, "Torso__TorsoLeft__block")
+        self.assertIs(part.parent, self.rig.joints["Torso"])
+        self.assertTrue(near(part.matrix_local.translation, (0, 0, 0)))
+        self.assertTrue(near(part.matrix_local.to_euler(), (0, 0, 0)))
+        centre = part.matrix_world @ (sum((Vector(c) for c in part.bound_box), Vector()) / 8)
+        self.assertTrue(near(centre, (-3.0, 0.5, 9.0), 1e-3))
+
+    def test_local_part_is_placed_in_the_joint_frame(self):
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, -1.0))
+        cube = bpy.context.active_object
+        part = self.rig.part("KneeL", "LegLeft", "shin", cube, space="local", wreck=True)
+        self.assertEqual(part.name, "KneeL__LegLeft__shin__wreck")
+        knee = self.rig.joints["KneeL"].matrix_world
+        centre = part.matrix_world @ (sum((Vector(c) for c in part.bound_box), Vector()) / 8)
+        self.assertTrue(near(centre, knee @ Vector((0, 0, -1.0)), 1e-3))
+
+    def test_local_converts_a_godot_world_point(self):
+        knee_godot = self.rig.data["poses"]["stand"]["joints"]["KneeL"]["pos"]
+        self.assertTrue(near(self.rig.local("KneeL", knee_godot), (0, 0, 0), 1e-3))
+
+    def test_unknown_joint_or_section_is_refused(self):
+        bpy.ops.mesh.primitive_cube_add()
+        cube = bpy.context.active_object
+        with self.assertRaises(ValueError):
+            self.rig.part("Wing", "Torso", "x", cube)
+        with self.assertRaises(ValueError):
+            self.rig.part("Torso", "Wing", "x", cube)
+
+
+class LoadSicklefoot(unittest.TestCase):
+    def test_digitigrade_has_a_hock(self):
+        rigmod.reset_scene()
+        rig = rigmod.load("Sicklefoot")
+        self.assertIs(rig.joints["AnkleL"].parent, rig.joints["HockL"])
