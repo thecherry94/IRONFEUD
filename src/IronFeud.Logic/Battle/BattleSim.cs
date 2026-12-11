@@ -228,6 +228,9 @@ public sealed class BattleSim
 
     public event Action<BattleUnit, DamageReport, Vector3, BattleUnit?>? Damaged;
 
+    /// <summary>A hit landed on a unit: what the view needs to scar the armour there (cosmetic).</summary>
+    public event Action<BattleUnit, HitMark>? Scarred;
+
     private readonly uint _seed;
     private int _nextShellId;
     private readonly HashSet<int> _burnScored = new();
@@ -327,6 +330,11 @@ public sealed class BattleSim
         }
         target.Ai?.NotifyHit(attacker, report.Amount, report.Facing == Facing.Rear);
         Damaged?.Invoke(target, report, point, attacker);
+        if (Scarred != null)
+        {
+            var (kind, size, heat) = HitMark.Of(spec);
+            Scarred(target, new HitMark(point, travel ?? Vector3.Zero, report.Applied, kind, size, heat));
+        }
         return report;
     }
 

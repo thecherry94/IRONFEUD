@@ -129,4 +129,19 @@ public class SectionVisibilityTests
     [InlineData("vent", false)]
     [InlineData("core_cover", false)]
     public void Structural_GoesByTheNameEnding(string name, bool structural) => Assert.Equal(structural, SectionVisibility.Structural(name));
+
+    [Fact]
+    public void LosingASection_JoltsTheMachineAwayFromIt()
+    {
+        // Philipp: destroyed parts "should explode and fall off and stagger the mech and pilot a little".
+        var sim = new MechSim(MechChassis.Design(MechModel.Harrow));
+        for (int i = 0; i < 240; i++) sim.Step(default, 1f / 120f);
+        var sec = sim.Locomotion.Secondary;
+        float roll = sec.TorsoRoll.V, trauma = sec.Trauma;
+        for (int i = 0; i < 400 && !sim.Damage.IsDestroyed(MechSection.ArmLeft); i++) sim.ApplyHit(MechSection.ArmLeft, 5f, new System.Numerics.Vector3(0, 0, 1));
+        Assert.True(sim.Damage.IsDestroyed(MechSection.ArmLeft));
+        Assert.True(sec.TorsoRoll.V > roll + 0.5f * SecondaryMotion.SectionLossRoll, "the torso should be thrown to the right, off the lost left arm");
+        Assert.True(sec.Trauma > trauma + 0.3f, "the cockpit should shake");
+        Assert.False(sim.Staggered && sim.Staggers > 1, "a jolt, not a chain of staggers");
+    }
 }

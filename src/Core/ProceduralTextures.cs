@@ -96,6 +96,71 @@ public static class ProceduralTextures
         return ImageTexture.CreateFromImage(img);
     }
 
+    /// <summary>
+    /// A scar for a hit-mark decal, as an albedo texture (alpha = how much it covers the paint) and an emission
+    /// texture (the hot core; scaled by the decal's emission energy as it cools). The outline wobbles by the seed.
+    /// </summary>
+    public static (ImageTexture Albedo, ImageTexture Emission) Scar(IronFeud.Logic.Battle.MarkKind kind, uint seed)
+    {
+        const int n = 128;
+        var rng = new DeterministicRng(seed);
+        float p1 = rng.NextFloat() * Mathf.Tau, p2 = rng.NextFloat() * Mathf.Tau, p3 = rng.NextFloat() * Mathf.Tau;
+        var cracks = new (float Angle, float Length)[5];
+        for (int k = 0; k < cracks.Length; k++) cracks[k] = (rng.NextFloat() * Mathf.Tau, 0.45f + 0.4f * rng.NextFloat());
+        var albedo = Image.CreateEmpty(n, n, true, Image.Format.Rgba8);
+        var emission = Image.CreateEmpty(n, n, true, Image.Format.Rgba8);
+        var soot = new Color(0.035f, 0.033f, 0.03f);
+        var bare = new Color(0.62f, 0.61f, 0.58f);
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
+            float r = Mathf.Sqrt(u * u + v * v), th = Mathf.Atan2(v, u);
+            float wobble = 1f + 0.12f * Mathf.Sin(3f * th + p1) + 0.08f * Mathf.Sin(7f * th + p2) + 0.05f * Mathf.Sin(13f * th + p3);
+            float rr = r / (0.9f * wobble);
+            float grain = 0.85f + 0.15f * Mathf.Sin(41f * u + p1) * Mathf.Sin(37f * v + p2);
+            Color c = soot;
+            float a = 0f, hot = 0f;
+            switch (kind)
+            {
+                case IronFeud.Logic.Battle.MarkKind.Melt:
+                    // Slag in the middle, a heat-tinted halo, a wide hot core.
+                    a = 0.95f * (1f - Mathf.SmoothStep(0.3f, 1f, rr));
+                    c = rr < 0.4f ? new Color(0.09f, 0.08f, 0.08f) * grain : soot.Lerp(new Color(0.12f, 0.1f, 0.16f), Mathf.SmoothStep(0.4f, 0.8f, rr));
+                    hot = 1f - Mathf.SmoothStep(0.05f, 0.75f, rr);
+                    break;
+                case IronFeud.Logic.Battle.MarkKind.Soot:
+                    a = 0.7f * Mathf.Pow(Mathf.Max(0f, 1f - rr), 1.4f) * grain;
+                    break;
+                case IronFeud.Logic.Battle.MarkKind.Hole:
+                case IronFeud.Logic.Battle.MarkKind.Blast:
+                    bool blast = kind == IronFeud.Logic.Battle.MarkKind.Blast;
+                    float hole = blast ? 0.13f : 0.24f, rim = blast ? 0.22f : 0.38f;
+                    if (rr < hole) { c = new Color(0.01f, 0.01f, 0.01f); a = 1f; }
+                    else if (rr < rim) { c = bare * (0.75f + 0.25f * Mathf.Sin(23f * th + p3)) * grain; a = 1f; }
+                    else
+                    {
+                        float rays = blast ? 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(5f * th + p1)) : 1f;
+                        a = (blast ? 0.9f : 0.75f) * Mathf.Pow(Mathf.Max(0f, 1f - (rr - rim) / (1f - rim)), blast ? 1.1f : 1.8f) * rays;
+                    }
+                    foreach (var (angle, length) in cracks)
+                    {
+                        float d = Mathf.Abs(Mathf.Wrap(th - angle, -Mathf.Pi, Mathf.Pi)) * r;
+                        if (rr >= rim && rr < length && d < 0.018f) { c = new Color(0.01f, 0.01f, 0.01f); a = Mathf.Max(a, 0.9f); }
+                    }
+                    hot = 1f - Mathf.SmoothStep(0f, blast ? 0.5f : rim, rr);
+                    break;
+            }
+            albedo.SetPixel(x, y, new Color(c.R, c.G, c.B, Mathf.Clamp(a, 0f, 1f)));
+            // White-yellow in the core through orange to a dull red at the edge.
+            var glow = new Color(1f, 0.25f + 0.65f * hot * hot, 0.02f + 0.5f * hot * hot * hot) * hot;
+            emission.SetPixel(x, y, new Color(glow.R, glow.G, glow.B, 1f));
+        }
+        albedo.GenerateMipmaps();
+        emission.GenerateMipmaps();
+        return (ImageTexture.CreateFromImage(albedo), ImageTexture.CreateFromImage(emission));
+    }
+
     private static void Blend(Image img, int x0, int y0, int w, int h, Color c, float a)
     {
         int s = img.GetWidth(), t = img.GetHeight();

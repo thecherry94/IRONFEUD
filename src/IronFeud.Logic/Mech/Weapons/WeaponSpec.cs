@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 
 namespace IronFeud.Logic.Mech.Weapons;
 
@@ -88,6 +89,24 @@ public sealed record WeaponSpec
     public float Length { get; init; } = 3f;
     public float Caliber { get; init; } = 0.26f;
     public int Barrels { get; init; } = 1;
+
+    /// <summary>
+    /// Where launcher tube <paramref name="tube"/> opens, relative to the weapon's mount at the medium size (x right,
+    /// y up, z back): two rows of tubes, as the launcher model has them (art/weapons, _missile: keep the two in step).
+    /// A guided rack is tilted skyward about its middle, which lifts the mouths.
+    /// </summary>
+    public Vector3 TubeMouth(int tube)
+    {
+        if (Kind != WeaponKind.Missile) return Vector3.Zero;
+        int cols = (Barrels + 1) / 2;
+        float pitch = 0.32f * Caliber + 0.12f;
+        tube = ((tube % Barrels) + Barrels) % Barrels;
+        float x = (tube % cols - (cols - 1) / 2f) * pitch, up = (tube / cols - 0.5f) * pitch;
+        if (!Guided) return new Vector3(x, up, 0f);
+        const float tilt = 0.18f;
+        float half = 0.5f * Length;
+        return new Vector3(x, half * MathF.Sin(tilt) + up * MathF.Cos(tilt), half * (1f - MathF.Cos(tilt)) + up * MathF.Sin(tilt));
+    }
 
     // Recoil impulses (spring velocities). The torso yaw kick is applied as side · TorsoYawKick,
     // i.e. the firing arm's shoulder is pushed back.

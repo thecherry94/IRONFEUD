@@ -24,6 +24,9 @@ public sealed class WeaponMount
     /// <summary>Anchor-to-muzzle length (m), and the cone the weapon pivots in at its anchor (<see cref="WeaponGimbal"/>).</summary>
     public readonly float Barrel, GimbalCone;
 
+    /// <summary>The chassis' size: launcher tubes spread with it.</summary>
+    public float Scale = 1f;
+
     public float Cooldown;
 
     /// <summary>The section carrying it is destroyed.</summary>
@@ -118,7 +121,8 @@ public sealed class MechWeapons
         for (int i = 0; i < t.Loadout.Length; i++)
         {
             var (spec, at) = t.Loadout[i];
-            float barrel = spec.Length * t.Scale, cone = WeaponGimbal.Cone(at, spec.Kind);
+            // A launcher sits behind its mount: its tubes open at the anchor. A gun's muzzle is its length ahead.
+            float barrel = spec.Kind == WeaponKind.Missile ? 0f : spec.Length * t.Scale, cone = WeaponGimbal.Cone(at, spec.Kind);
             Vector3 muzzle = t.MountAnchor(i) - Vector3.UnitZ * barrel;
             w.Mounts.Add(at switch
             {
@@ -128,6 +132,7 @@ public sealed class MechWeapons
                 Hardpoint.ChestRight => new WeaponMount(spec, -1, muzzle, MechSection.TorsoRight, barrel, cone),
                 _ => new WeaponMount(spec, -1, muzzle, TorsoSectionAt(t.TorsoMount.X, t.Scale), barrel, cone),
             });
+            w.Mounts[^1].Scale = t.Scale;
         }
         return w;
     }
@@ -136,7 +141,8 @@ public sealed class MechWeapons
     public static MechSection TorsoSectionAt(float x, float scale) =>
         x < -0.3f * scale ? MechSection.TorsoLeft : x > 0.3f * scale ? MechSection.TorsoRight : MechSection.Torso;
 
-    public Vector3 MuzzlePosition(int weapon, MechPose pose)
+    /// <param name="tube">Which tube of a missile launcher (salvos ripple through them); guns have one muzzle.</param>
+    public Vector3 MuzzlePosition(int weapon, MechPose pose, int tube = 0)
     {
         // The barrel pivots at its anchor to hold the aim line (the weapon model does the same), so the muzzle swings
         // with it: shots and flashes leave where the barrel points.
@@ -150,7 +156,7 @@ public sealed class MechWeapons
             Quaternion q = WeaponGimbal.Solve(joint, m.OnTorso ? pose.AimDirection : pose.ArmAimDirection, m.GimbalCone);
             offset += Vector3.Transform(rest, q) - rest;
         }
-        return jointPos + Vector3.Transform(offset, joint);
+        return jointPos + Vector3.Transform(offset + m.Spec.TubeMouth(tube) * m.Scale, joint);
     }
 
     public bool CanFire(int weapon) => Mounts[weapon].Cooldown <= 0f && !Mounts[weapon].Offline && !HeatLocked;
@@ -185,7 +191,7 @@ public sealed class MechWeapons
             {
                 m.PulsesLeft--;
                 m.PulseTimer += m.Spec.PulseInterval;
-                shots.Add(Shot(i, pose, target, ShotPhase.Single, 1f / m.Spec.Pulses));
+                shots.Add(Shot(i, pose, target, ShotPhase.Single, 1f / m.Spec.Pulses, m.Spec.Pulses - 1 - m.PulsesLeft));
                 Recoil(loco.Secondary, m, 0.6f);
             }
 
@@ -211,9 +217,9 @@ public sealed class MechWeapons
         }
     }
 
-    private ShotFired Shot(int i, MechPose pose, Vector3 target, ShotPhase phase, float share)
+    private ShotFired Shot(int i, MechPose pose, Vector3 target, ShotPhase phase, float share, int tube = 0)
     {
-        Vector3 muzzle = MuzzlePosition(i, pose);
+        Vector3 muzzle = MuzzlePosition(i, pose, tube);
         return new ShotFired
         {
             Weapon = i,

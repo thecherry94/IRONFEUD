@@ -85,6 +85,26 @@ public sealed class SecondaryMotion
         TorsoRoll.V += (_rng.NextFloat() - 0.5f) * damage * 0.05f;
     }
 
+    /// <summary>
+    /// A section blows off: the machine lurches away from the blast (rolled off the lost side, rocked back from a
+    /// frontal hit) and the cockpit is shaken hard. A jolt on the springs, not a stagger: the pilot keeps control.
+    /// </summary>
+    public void ApplySectionLoss(Damage.MechSection lost, bool fromFront)
+    {
+        float side = lost switch
+        {
+            Damage.MechSection.ArmLeft or Damage.MechSection.TorsoLeft or Damage.MechSection.LegLeft => 1f, // roll + = lean right
+            Damage.MechSection.ArmRight or Damage.MechSection.TorsoRight or Damage.MechSection.LegRight => -1f,
+            _ => 0f,
+        };
+        TorsoRoll.V += SectionLossRoll * side;
+        TorsoPitch.V += fromFront ? -SectionLossPitch : SectionLossPitch;
+        TorsoYaw.V += 0.5f * SectionLossRoll * side;
+        AddTrauma(0.8f);
+    }
+
+    public const float SectionLossRoll = 1.1f, SectionLossPitch = 0.9f;
+
     /// <summary>Signed random number in [-0.5, 0.5) from this mech's stream.</summary>
     public float RandomSigned() => _rng.NextFloat() - 0.5f;
 

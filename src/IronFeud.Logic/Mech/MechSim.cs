@@ -208,6 +208,7 @@ public sealed class MechSim
         if (report.Ignored) return report;
         if (report.SectionDestroyed) CookOff(ref report);
         Locomotion.Secondary.ApplyHit(report.Amount);
+        if (report.SectionDestroyed) Locomotion.Secondary.ApplySectionLoss(report.Applied, travel is not { } t || Vector3.Dot(t, TorsoFacing) < 0f);
         Drain(amount * (spec?.Impact ?? 1f), travel);
         if (report.ToStructure > 0f || report.SectionDestroyed) ApplyDamageEffects();
         return report;

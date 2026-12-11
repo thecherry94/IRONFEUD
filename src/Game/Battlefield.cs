@@ -44,6 +44,8 @@ public partial class Battlefield : Node3D
     private Mesh _shellMesh = null!;
     private Material _shellMaterial = null!, _boltMaterial = null!, _incendiaryMaterial = null!;
 
+    private HitMarks? _marks;
+
     public IReadOnlyList<MechNode> Mechs => _mechs;
 
     /// <summary>A hit was applied: mech, report, world point, attacker (if known).</summary>
@@ -62,6 +64,9 @@ public partial class Battlefield : Node3D
     {
         Battle = battle;
         battle.Damaged += OnDamaged;
+        _marks = new HitMarks { Name = "HitMarks" };
+        AddChild(_marks);
+        battle.Scarred += (unit, mark) => { if (NodeOf(unit) is { } node) _marks.Add(node, mark); };
         foreach (var u in battle.Units)
         {
             var node = new MechNode
@@ -197,6 +202,7 @@ public partial class Battlefield : Node3D
         var node = NodeOf(unit);
         if (node == null) return;
         node.OnDamaged(report);
+        _marks?.OnDamaged(node, report);
         Effects?.OnDamaged(node, report, at.ToGodot());
         Audio?.OnDamaged(node, report, at.ToGodot());
         Damaged?.Invoke(node, report, at.ToGodot(), NodeOf(attacker));
