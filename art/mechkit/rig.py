@@ -138,8 +138,8 @@ OVERRIDES = ("L1", "L2", "L3", "HipWidth", "HipRootY", "TorsoBaseY", "TorsoY", "
              "ToeLength", "HeelLength", "AnkleHeight", "Mounts", "LegsFrom")
 
 
-def _read(model):
-    with open(os.path.join(RIGDATA, model.lower() + ".json"), encoding="utf-8") as f:
+def _read(model, path=None):
+    with open(path or os.path.join(RIGDATA, model.lower() + ".json"), encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -213,7 +213,8 @@ def _override(data, o):
     return stand
 
 
-def load(model, overrides=None):
-    """Builds the rig for a chassis ('Harrow') in the current scene, standing. `overrides` is for gate-1 variants."""
-    data = _read(model)
+def load(model, overrides=None, path=None):
+    """Builds the rig for a chassis ('Harrow') in the current scene, standing. `overrides` is for gate-1 variants;
+    `path` reads a specific rig data file (the tests' frozen fixture) instead of art/rigdata."""
+    data = _read(model, path)
     return Rig(data, _override(data, overrides) if overrides else None)

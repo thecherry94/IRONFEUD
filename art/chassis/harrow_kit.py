@@ -63,7 +63,7 @@ def pelvis(rig, width, depth=2.2, height=1.5):
     put(rig, "Pelvis", "None", "pelvis",
         prims.profile_x([(-depth / 2, -0.3), (depth / 2 - 0.3, -0.75), (depth / 2, 0.1), (depth / 2 - 0.3, height - 0.75),
                          (-depth / 2 + 0.2, height - 0.75), (-depth / 2, 0.3)], width, "pelvis", chamfer=0.12))
-    ring = prims.drum(1.25, 0.7, 20, "ring")
+    ring = prims.drum(1.0, 0.7, 20, "ring")
     put(rig, "TorsoBase", "None", "twist_ring", ring, rot=(0, math.pi / 2, 0))
 
 
@@ -89,11 +89,11 @@ def heavy_laser(rig, side, at):
         rig.asymmetric.add(n)
 
 
-def rack(rig, at, section="Torso", tilt=0.35, size=(2.6, 2.2, 1.5)):
+def rack(rig, at, section="Torso", tilt=0.35, size=(2.6, 2.2, 1.5), mount_dx=0.0):
     """The arc-missile rack: a launcher box tilted skyward."""
     put(rig, "Torso", section, "wpn_rack", prims.chamfer_box(size, 0.12, "rack"), at, rot=(tilt, 0, 0))
-    put(rig, "Torso", section, "wpn_rack_mount", prims.chamfer_box((size[0] * 0.5, 0.9, 0.9), 0.08, "mount"),
-        (at[0], at[1] + 0.1, at[2] - size[2] * 0.6))
+    put(rig, "Torso", section, "wpn_rack_mount", prims.chamfer_box((size[0] * 0.35, 0.9, 0.9), 0.08, "mount"),
+        (at[0] + mount_dx, at[1] + 0.1, at[2] - size[2] * 0.6))
 
 
 def chest_guns(rig, left, right):

@@ -5,6 +5,9 @@ from mathutils import Matrix, Vector
 
 from mechkit import rig as rigmod
 
+# A frozen copy of rig data (the pre-redesign Harrow): the tooling tests must not move when a chassis is redesigned.
+FIXTURE = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "fixtures", "blocks_rig.json")
+
 
 def near(a, b, tol=1e-4):
     return (Vector(a) - Vector(b)).length <= tol
@@ -26,7 +29,7 @@ class AxisConvention(unittest.TestCase):
 class LoadHarrow(unittest.TestCase):
     def setUp(self):
         rigmod.reset_scene()
-        self.rig = rigmod.load("Harrow")
+        self.rig = rigmod.load("Harrow", path=FIXTURE)
 
     def test_every_joint_has_an_empty(self):
         names = {j["name"] for j in self.rig.data["joints"]}
@@ -101,7 +104,7 @@ class Overrides(unittest.TestCase):
 
     def setUp(self):
         rigmod.reset_scene()
-        self.base = rigmod.load("Harrow")
+        self.base = rigmod.load("Harrow", path=FIXTURE)
         self.knee = self.base.joints["KneeL"].matrix_world.translation.copy()
         self.hip = self.base.joints["HipL"].matrix_world.translation.copy()
         self.ankle = self.base.joints["AnkleL"].matrix_world.translation.copy()
@@ -110,31 +113,31 @@ class Overrides(unittest.TestCase):
 
     def test_longer_thigh_raises_the_hips_and_keeps_the_feet_down(self):
         l1 = (self.hip - self.knee).length
-        rig = rigmod.load("Harrow", {"L1": l1 + 1.0})
+        rig = rigmod.load("Harrow", path=FIXTURE, overrides={"L1": l1 + 1.0})
         hip, knee, ankle = (rig.joints[n].matrix_world.translation for n in ("HipL", "KneeL", "AnkleL"))
         self.assertAlmostEqual((hip - knee).length, l1 + 1.0, places=3)
         self.assertAlmostEqual(ankle.z, self.ankle.z, places=2)
         self.assertGreater(hip.z, self.hip.z + 0.5)
 
     def test_only_the_standing_pose_remains(self):
-        rig = rigmod.load("Harrow", {"HipWidth": 2.5})
+        rig = rigmod.load("Harrow", path=FIXTURE, overrides={"HipWidth": 2.5})
         self.assertEqual(list(rig.data["poses"]), ["stand"])
         self.assertAlmostEqual(rig.joints["HipL"].matrix_world.translation.x, -2.5, delta=0.15)
         self.assertAlmostEqual(rig.joints["HipR"].matrix_world.translation.x, 2.5, delta=0.15)
 
     def test_shoulders_move_symmetrically(self):
-        rig = rigmod.load("Harrow", {"ShoulderOffset": [4.0, 2.5, 0.0]})
+        rig = rigmod.load("Harrow", path=FIXTURE, overrides={"ShoulderOffset": [4.0, 2.5, 0.0]})
         left, right = rig.joints["ShoulderL"].matrix_world.translation, rig.joints["ShoulderR"].matrix_world.translation
         self.assertLess(left.x, self.shoulder.x - 0.5)
         self.assertAlmostEqual(left.x, -right.x, delta=0.2)
         self.assertGreater(left.z, self.shoulder.z + 0.3)
 
     def test_mount_override(self):
-        rig = rigmod.load("Harrow", {"Mounts": {2: [0.0, 3.0, 1.0]}})
+        rig = rigmod.load("Harrow", path=FIXTURE, overrides={"Mounts": {2: [0.0, 3.0, 1.0]}})
         self.assertTrue(near(rig.mounts[2].location, rigmod.to_blender((0.0, 3.0, 1.0))))
 
     def test_digitigrade_legs_borrowed_from_another_chassis(self):
-        rig = rigmod.load("Harrow", {"LegsFrom": "Sicklefoot", "L1": 2.6, "L2": 2.8, "L3": 2.2})
+        rig = rigmod.load("Harrow", path=FIXTURE, overrides={"LegsFrom": "Sicklefoot", "L1": 2.6, "L2": 2.8, "L3": 2.2})
         self.assertIn("HockL", rig.joints)
         self.assertIs(rig.joints["AnkleL"].parent, rig.joints["HockL"])
         self.assertEqual(rig.data["legs"], "digitigrade")
@@ -144,4 +147,4 @@ class Overrides(unittest.TestCase):
 
     def test_unknown_override_is_refused(self):
         with self.assertRaises(ValueError):
-            rigmod.load("Harrow", {"Wingspan": 3.0})
+            rigmod.load("Harrow", path=FIXTURE, overrides={"Wingspan": 3.0})

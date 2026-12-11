@@ -598,30 +598,32 @@ public sealed class MechChassis
     /// </summary>
     private static MechChassis HarrowBody() => new()
     {
-        L1 = 2.95f,
-        L2 = 3.05f,
+        // Proportions of the 2026-12 redesign ("gun shoulder", art/chassis/harrow.py): a taller, wider upper body on
+        // shorter legs, hips at about half the height instead of 62 %.
+        L1 = 2.7f,
+        L2 = 2.83f,
         AnkleHeight = 0.7f,
-        HipWidth = 1.7f, // a wider stance put each foot on very different ground in craters (8 % of planted feet off target)
+        HipWidth = 1.78f, // a wider stance put each foot on very different ground in craters (8 % of planted feet off target)
         HipRootY = -0.2f,
         StanceExtension = 0.75f, // crouched deep in its legs: shorter, straighter legs left too little bend for trenches
         ToeLength = 1.9f,
         HeelLength = 1.25f,
 
-        TorsoBaseY = 0.5f,
-        TorsoY = 0.5f,
-        ShoulderOffset = new Vector3(2.75f, 1.55f, 0f),
-        ElbowOffset = new Vector3(0.5f, -1.75f, 0f),
+        TorsoBaseY = 0.65f,
+        TorsoY = 0.52f,
+        ShoulderOffset = new Vector3(2.91f, 2.39f, 0f),
+        ElbowOffset = new Vector3(0.435f, -1.83f, 0f),
         AimOriginY = 1.3f,
-        HeadOffset = new Vector3(0f, 1.75f, -1.05f),
+        HeadOffset = new Vector3(-0.83f, 2.65f, -1.17f), // the cockpit sits left of centre, away from the gun arm
         ArmSwing = 0.7f,
 
-        RightArmMount = new Vector3(0f, 0.6f, -1.7f),
-        LeftArmMount = new Vector3(0f, 0.6f, -1.7f),
-        TorsoMount = new Vector3(0f, 2.3f, 1.3f),
+        RightArmMount = new Vector3(0.43f, 1.65f, -1.74f), // the cannon rides high on the gun arm, outboard of the elbow
+        LeftArmMount = new Vector3(-0.39f, 1.09f, -1.83f), // the laser rides on top of the forearm, outboard
+        TorsoMount = new Vector3(-1.83f, 3.78f, 0.52f), // the rack on the left shoulder, balancing the gun
         PointDefenseMount = new Vector3(0f, 2.2f, 0.9f),
 
-        ChestMountLeft = new Vector3(-1.4f, 0.5f, -1.55f),
-        ChestMountRight = new Vector3(1.4f, 0.5f, -1.55f),
+        ChestMountLeft = new Vector3(-1.39f, 0.78f, -1.61f),
+        ChestMountRight = new Vector3(1.39f, 0.78f, -1.61f),
         TorsoHitOffset = new Vector3(0f, 1.1f, 0f),
         TorsoHitRadius = 2.6f,
         ArmHitOffset = new Vector3(0f, 0.1f, -1.5f),

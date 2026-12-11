@@ -395,6 +395,34 @@ tests, `art/rigdata/harrow.json`, `art/chassis/harrow.py` (the pick, overrides r
   origin and the model's `Muzzle` disagree by more than 0.2 m, move the chassis mount anchor, re-export, rebuild).
   Commit.
 
+### Task 13b: Motion on the modelled Harrow (added 2026-12-11 on Philipp's request)
+
+Philipp: "Make sure the walking animations look great. Proper realistic IK and cheating physics where we need to.
+Also up and down bobbing of the torso and hand shaking. Corrective movements for weapons where pilot aims for
+gimballed weapons."
+
+**Files:** Modify `src/Mech/MechModelParts.cs` / `src/Mech/MechRig.cs` (weapon gimbals), `src/IronFeud.Logic/Mech/`
+only if a motion number needs a new, tested helper; `docs/locomotion.md`.
+
+- [ ] **Step 1: Read `docs/locomotion.md`.** List what already drives the motion (pelvis bob and sway, footfall
+  impulses into the torso springs, arm and elbow springs, jank, gyro torso, arm aim cone, aim stabilisation) and
+  which of Philipp's four points each covers.
+- [ ] **Step 2: Measure on the new body** with a throwaway diagnostic (walk and run, flat and No Man's Land): torso
+  bob amplitude in metres and as a share of height, arm and elbow swing in degrees and their settle time after a
+  footfall, torso pitch and roll per step. Compare with the box Harrow (same numbers before Task 10) and with the
+  medium. A heavy should bob less in metres than a medium but visibly (target: 1.5-3 % of height at a walk), and its
+  arms should shudder on each footfall and settle within about one step.
+- [ ] **Step 3: Tune by data, not by clamps** (`Bob`, `Sway`, `Impact`, `ArmSwing`, spring constants via the
+  chassis), only where step 2 shows the new mass hides the motion. Pin the tuned values in a test with a margin.
+- [ ] **Step 4: Weapon gimbals.** Every weapon model pivots at its mount toward the aim line, inside a per-hardpoint
+  gimbal cone (arms: what the arm cone leaves over; chest and rack: a few degrees), driven by the same
+  `pose.AimDirection` / `ArmAimDirection` the shots use. While the torso sways and recoils, the barrels visibly hold
+  the aim: the stabilisation the simulation already applies (`AimStabilization`) becomes visible. Pure function in
+  the logic library: `WeaponGimbal.Solve(mountWorldRotation, aimDirection, maxAngle) -> local rotation`, with tests
+  (inside the cone: barrel on the aim line; outside: clamped at the cone edge; no roll).
+- [ ] **Step 5:** Parade and range captures; watch for foot sliding, knee pops, arms clipping the new shoulders, and
+  barrels that jitter. Update `docs/locomotion.md`. Commit.
+
 ### Task 14: Section loss
 
 **Files:** Create `src/IronFeud.Logic/Mech/SectionVisibility.cs`, `tests/SectionVisibilityTests.cs`; modify

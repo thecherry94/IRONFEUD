@@ -7,6 +7,9 @@ from mathutils import Vector
 from mechkit import finish, prims
 from mechkit import rig as rigmod
 
+# A frozen copy of rig data (the pre-redesign Harrow): the tooling tests must not move when a chassis is redesigned.
+FIXTURE = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "fixtures", "blocks_rig.json")
+
 
 def dims(obj):
     xs = [Vector(c) for c in obj.bound_box]
@@ -83,7 +86,7 @@ class Finish(unittest.TestCase):
         self.assertGreater(len(box.data.polygons), 40)
 
     def test_mirror_x_makes_the_right_side_twin(self):
-        rig = rigmod.load("Harrow")
+        rig = rigmod.load("Harrow", path=FIXTURE)
         left = prims.chamfer_box((0.5, 0.5, 1.0), 0.05, "cap")
         left.location = (0.3, 0.0, -0.5)
         part = rig.part("KneeL", "LegLeft", "cap", left, space="local")

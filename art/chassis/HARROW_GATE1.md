@@ -1,5 +1,9 @@
 # Harrow, gate 1: silhouette variants (2026-12-11)
 
+**Result:** Philipp picked **D, gun shoulder** ("Let's pick D. But B is also very good design. Keep it for a new
+one."). D is now `art/chassis/harrow.py` with its proportions in `MechChassis.HarrowBody`; B stays as
+`art/chassis/harrow_b.py` for a future chassis; A and C are in git history (commit cf14207).
+
 Four grey blockouts, each a different answer to "what is the heavy line mech". Same loadout on the same hardpoints
 in all four (heavy cannon right arm, heavy laser left arm, arc-missile rack, chest laser left, chest machine gun
 right). Build one with `tools/blender.sh --background --python art/build.py -- harrow --variant a --review`; the

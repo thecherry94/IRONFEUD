@@ -7,6 +7,9 @@ from mathutils import Matrix, Vector
 from mechkit import blockout, finish, prims, validate
 from mechkit import rig as rigmod
 
+# A frozen copy of rig data (the pre-redesign Harrow): the tooling tests must not move when a chassis is redesigned.
+FIXTURE = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "fixtures", "blocks_rig.json")
+
 
 def checks(failures):
     return sorted({f.check for f in failures})
@@ -15,7 +18,7 @@ def checks(failures):
 class Validate(unittest.TestCase):
     def setUp(self):
         rigmod.reset_scene()
-        self.rig = rigmod.load("Harrow")
+        self.rig = rigmod.load("Harrow", path=FIXTURE)
         blockout.build_blocks(self.rig)
         for p in self.rig.parts:
             finish.finish(p)

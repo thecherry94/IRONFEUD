@@ -7,6 +7,9 @@ import unittest
 from mechkit import blockout, finish, review
 from mechkit import rig as rigmod
 
+# A frozen copy of rig data (the pre-redesign Harrow): the tooling tests must not move when a chassis is redesigned.
+FIXTURE = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "fixtures", "blocks_rig.json")
+
 
 def identify(path, fmt):
     return subprocess.run(["magick", "identify", "-format", fmt, path], capture_output=True, text=True, check=True).stdout
@@ -16,7 +19,7 @@ class Sheets(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         rigmod.reset_scene()
-        cls.rig = rigmod.load("Harrow")
+        cls.rig = rigmod.load("Harrow", path=FIXTURE)
         blockout.build_blocks(cls.rig)
         for p in cls.rig.parts:
             finish.finish(p)
@@ -58,7 +61,7 @@ class Sheets(unittest.TestCase):
 class Tile(unittest.TestCase):
     def test_lineup_tile_is_at_common_scale(self):
         rigmod.reset_scene()
-        rig = rigmod.load("Harrow")
+        rig = rigmod.load("Harrow", path=FIXTURE)
         blockout.build_blocks(rig)
         path = os.path.join(tempfile.mkdtemp(), "tile.png")
         review.lineup_tile(rig, path)

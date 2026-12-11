@@ -9,6 +9,9 @@ from mathutils import Vector
 from mechkit import blockout, export
 from mechkit import rig as rigmod
 
+# A frozen copy of rig data (the pre-redesign Harrow): the tooling tests must not move when a chassis is redesigned.
+FIXTURE = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "fixtures", "blocks_rig.json")
+
 NAME = re.compile(
     r"^(Joint__[A-Za-z]+|Mount__\d+|[A-Za-z]+__(Torso|TorsoLeft|TorsoRight|ArmLeft|ArmRight|LegLeft|LegRight|Cockpit|None)__[a-z0-9_]+)$")
 
@@ -17,7 +20,7 @@ class ExportBlocks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         rigmod.reset_scene()
-        rig = rigmod.load("Harrow")
+        rig = rigmod.load("Harrow", path=FIXTURE)
         blockout.build_blocks(rig)
         cls.elbow = rig.joints["ElbowL"].matrix_world.translation.copy()
         cls.mount0 = rig.mounts[0].matrix_world.translation.copy()

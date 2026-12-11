@@ -1,4 +1,5 @@
-"""Harrow variant B, "prow": the walker pod.
+"""The "prow" walker pod: a gate-1 Harrow variant Philipp wants kept for a NEW chassis ("B is also very good design.
+Keep it for a new one."). Builds against Harrow rig data with overrides until that chassis exists.
 
 A long fuselage carried forward of the hips on reverse-knee legs, its front a thick sloped glacis (the heavy front),
 the cockpit a slit at the top of the prow. No arms as such: a weapon pod on a trunnion either side carries the cannon
