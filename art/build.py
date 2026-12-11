@@ -75,11 +75,10 @@ def main(argv):
     print(f"MEASURE height {m['height']:.2f} width {m['width']:.2f} depth {m['depth']:.2f} stance {m['stance']:.2f} "
           f"legs {m['legs_share']:.0%}")
     print("HIT FIT " + " | ".join(f"{v}: covered {x['covered']:.0%}, spill {x['spill']:.0%}" for v, x in fit.items()))
-    if failures:
-        return 3
-    print(f"VALIDATE OK in {time.time() - t1:.1f} s")
+    if not failures:
+        print(f"VALIDATE OK in {time.time() - t1:.1f} s")
 
-    if a.export:
+    if a.export and not failures:
         if a.variant:
             raise SystemExit("--export is for the chassis itself, not a variant")
         path = export.write_glb(rig, os.path.join(ROOT, "assets", "mechs", a.chassis + ".glb"))
@@ -93,7 +92,7 @@ def main(argv):
     if a.keep_blend:
         os.makedirs(out, exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, a.chassis + ".blend"))
-    return 0
+    return 3 if failures else 0  # a failed build still gets its review sheets: they show what is wrong
 
 
 if __name__ == "__main__":

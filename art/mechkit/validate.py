@@ -45,7 +45,9 @@ def _world_bounds(objs):
 
 def measure(rig):
     """Class-envelope measures of the standing model, in metres (legs_share is a fraction of the height)."""
-    lo, hi = _world_bounds(rig.parts)
+    # Weapon masses (wpn_*) are not the chassis: barrels and racks would make every envelope a statement about guns.
+    body = [p for p in rig.parts if "__wpn_" not in p.name and not p.name.endswith("__wreck")]
+    lo, hi = _world_bounds(body)
     hip = rig.joints["HipL"].matrix_world.translation.z
     stance = abs(rig.joints["AnkleL"].matrix_world.translation.x - rig.joints["AnkleR"].matrix_world.translation.x)
     return {"height": hi.z, "width": hi.x - lo.x, "depth": hi.y - lo.y, "stance": stance, "legs_share": hip / hi.z}

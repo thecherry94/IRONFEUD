@@ -1,0 +1,125 @@
+"""Shared pieces of the Harrow gate-1 silhouette variants: placement helpers, thick plantigrade legs, weapon masses.
+
+Blockout rules: grey masses only (chamfered, tapered, profiled), no plates or greebles. Weapon masses are named
+wpn_* and sit on the loadout's hardpoints, so the silhouette shows the real armament.
+"""
+import math
+
+from mathutils import Vector
+
+from mechkit import finish, prims
+
+
+def put(rig, joint, section, name, obj, at=(0, 0, 0), rot=(0, 0, 0)):
+    """Places an object in a joint's frame and registers it as a part."""
+    obj.location = at
+    obj.rotation_euler = rot
+    return rig.part(joint, section, name, obj, space="local")
+
+
+def both(rig, joint, section, name, make, at=(0, 0, 0), rot=(0, 0, 0)):
+    """A left-side part and its right-side twin. `joint` is the left joint ('KneeL'), `section` e.g. 'LegLeft'."""
+    left = put(rig, joint, section, name, make(), at, rot)
+    return left, finish.mirror_x(rig, left)
+
+
+def pair_on_centre(rig, joint, name, make, x, at_yz=(0, 0), rot=(0, 0, 0), sections=("TorsoLeft", "TorsoRight")):
+    """The same mass on both sides of a centre joint (torso side blocks): left at -x, right at +x."""
+    put(rig, joint, sections[0], name, make(-1), (-x, at_yz[0], at_yz[1]), rot)
+    put(rig, joint, sections[1], name, make(+1), (x, at_yz[0], at_yz[1]), rot)
+
+
+def barrel(radius, length, name, segments=14):
+    """A gun barrel along +Y from the origin."""
+    b = prims.drum(radius, length, segments, name)
+    b.data.transform(__import__("mathutils").Matrix.Rotation(math.pi / 2, 4, "Z"))
+    b.data.transform(__import__("mathutils").Matrix.Translation((0, length / 2, 0)))
+    return b
+
+
+def plantigrade_legs(rig, thigh=(1.9, 2.0), knee=(1.5, 1.6), shin_top=(1.4, 1.5), shin_bottom=(1.9, 2.3), foot_width=2.3,
+                     hip_radius=0.95):
+    """Massive legs: a thigh as thick as an arm housing, a shin that flares to the ankle, a slab foot with a toe slope."""
+    l1 = rig.child_offset("HipL", "KneeL").length
+    l2 = rig.child_offset("KneeL", "AnkleL").length
+    foot = rig.data["foot"]
+    toe, heel, h = foot["toe"], foot["heel"], foot["ankleHeight"]
+
+    both(rig, "HipL", "LegLeft", "hip_drum", lambda: prims.drum(hip_radius, thigh[0] + 0.5, 16, "hip"))
+    both(rig, "HipL", "LegLeft", "thigh",
+         lambda: prims.tapered_box(knee, thigh, l1 - 0.2, "thigh", top_offset=(0, 0.1), chamfer=0.14), at=(0, 0, -l1 + 0.1))
+    both(rig, "KneeL", "LegLeft", "knee_drum", lambda: prims.drum(0.72, knee[0] + 0.35, 14, "knee"))
+    both(rig, "KneeL", "LegLeft", "knee_cap",
+         lambda: prims.profile_x([(0.3, -0.9), (1.0, -0.6), (1.15, 0.3), (0.7, 0.9), (0.2, 0.7)], knee[0] * 0.8, "cap", chamfer=0.07))
+    both(rig, "KneeL", "LegLeft", "shin",
+         lambda: prims.tapered_box(shin_bottom, shin_top, l2 - 0.5, "shin", top_offset=(0, 0.1), chamfer=0.14), at=(0, 0, -l2 + 0.25))
+    both(rig, "AnkleL", "LegLeft", "ankle_drum", lambda: prims.drum(0.6, shin_bottom[0] * 0.75, 14, "ankle"))
+    both(rig, "AnkleL", "LegLeft", "foot",
+         lambda: prims.profile_x([(-heel, -h), (toe, -h), (toe, -h + 0.38), (toe - 0.75, -h + 0.9), (0.9, 0.12), (-0.8, 0.12),
+                                  (-heel, -h + 0.55)], foot_width, "foot", chamfer=0.09))
+
+
+def pelvis(rig, width, depth=2.2, height=1.5):
+    put(rig, "Pelvis", "None", "pelvis",
+        prims.profile_x([(-depth / 2, -0.3), (depth / 2 - 0.3, -0.75), (depth / 2, 0.1), (depth / 2 - 0.3, height - 0.75),
+                         (-depth / 2 + 0.2, height - 0.75), (-depth / 2, 0.3)], width, "pelvis", chamfer=0.12))
+    ring = prims.drum(1.25, 0.7, 20, "ring")
+    put(rig, "TorsoBase", "None", "twist_ring", ring, rot=(0, math.pi / 2, 0))
+
+
+def cannon(rig, side, at, calibre=0.42, length=4.6):
+    """The heavy cannon: a breech block, a long thick barrel and a muzzle brake, along the forearm."""
+    joint, section = "Elbow" + side, "ArmRight" if side == "R" else "ArmLeft"
+    x, y, z = at
+    put(rig, joint, section, "wpn_cannon_breech", prims.chamfer_box((1.0, 1.6, 1.0), 0.1, "breech"), (x, y - 0.2, z))
+    put(rig, joint, section, "wpn_cannon_barrel", barrel(calibre, length, "barrel"), (x, y + 0.4, z))
+    put(rig, joint, section, "wpn_cannon_brake", prims.chamfer_box((1.05, 0.7, 0.95), 0.1, "brake"), (x, y + 0.4 + length - 0.2, z))
+    for n in ("wpn_cannon_breech", "wpn_cannon_barrel", "wpn_cannon_brake"):
+        rig.asymmetric.add(n)
+
+
+def heavy_laser(rig, side, at):
+    """The heavy laser: a fat emitter tube with a lens collar, short and wide."""
+    joint, section = "Elbow" + side, "ArmRight" if side == "R" else "ArmLeft"
+    x, y, z = at
+    put(rig, joint, section, "wpn_laser_body", prims.chamfer_box((1.1, 1.8, 1.1), 0.12, "body"), (x, y, z))
+    put(rig, joint, section, "wpn_laser_tube", barrel(0.4, 1.6, "tube"), (x, y + 0.7, z))
+    put(rig, joint, section, "wpn_laser_collar", barrel(0.55, 0.35, "collar"), (x, y + 2.15, z))
+    for n in ("wpn_laser_body", "wpn_laser_tube", "wpn_laser_collar"):
+        rig.asymmetric.add(n)
+
+
+def rack(rig, at, section="Torso", tilt=0.35, size=(2.6, 2.2, 1.5)):
+    """The arc-missile rack: a launcher box tilted skyward."""
+    put(rig, "Torso", section, "wpn_rack", prims.chamfer_box(size, 0.12, "rack"), at, rot=(tilt, 0, 0))
+    put(rig, "Torso", section, "wpn_rack_mount", prims.chamfer_box((size[0] * 0.5, 0.9, 0.9), 0.08, "mount"),
+        (at[0], at[1] + 0.1, at[2] - size[2] * 0.6))
+
+
+def chest_guns(rig, left, right):
+    """Chest laser (left) and machine gun (right) as short muzzles at their mounts."""
+    put(rig, "Torso", "TorsoLeft", "wpn_chest_laser", barrel(0.24, 0.9, "claser"), left)
+    put(rig, "Torso", "TorsoRight", "wpn_chest_mg_a", barrel(0.1, 1.1, "mg"), (right[0] - 0.14, right[1], right[2]))
+    put(rig, "Torso", "TorsoRight", "wpn_chest_mg_b", barrel(0.1, 1.1, "mg"), (right[0] + 0.14, right[1], right[2]))
+
+
+def digitigrade_legs(rig, thigh=(1.8, 2.1), shin=(1.3, 1.5), bone=(1.1, 1.2), foot_width=2.4):
+    """Reverse-knee legs: a heavy thigh raked forward, a shin running back to the hock, a foot bone down to a wide toe pad."""
+    l1 = rig.child_offset("HipL", "KneeL").length
+    l2 = rig.child_offset("KneeL", "HockL").length
+    l3 = rig.child_offset("HockL", "AnkleL").length
+    foot = rig.data["foot"]
+    toe, heel, h = foot["toe"], foot["heel"], foot["ankleHeight"]
+    both(rig, "HipL", "LegLeft", "hip_drum", lambda: prims.drum(1.05, thigh[0] + 0.5, 16, "hip"))
+    both(rig, "HipL", "LegLeft", "thigh",
+         lambda: prims.tapered_box((thigh[0] * 0.8, thigh[1] * 0.75), thigh, l1 - 0.1, "thigh", top_offset=(0, -0.15), chamfer=0.14),
+         at=(0, 0, -l1 + 0.05))
+    both(rig, "KneeL", "LegLeft", "knee_drum", lambda: prims.drum(0.75, thigh[0] * 0.8 + 0.3, 14, "knee"))
+    both(rig, "KneeL", "LegLeft", "shin",
+         lambda: prims.tapered_box((shin[0] * 0.85, shin[1] * 0.8), shin, l2 - 0.2, "shin", chamfer=0.12), at=(0, 0, -l2 + 0.1))
+    both(rig, "HockL", "LegLeft", "hock_drum", lambda: prims.drum(0.6, shin[0] + 0.25, 14, "hock"))
+    both(rig, "HockL", "LegLeft", "foot_bone",
+         lambda: prims.tapered_box((bone[0] * 1.25, bone[1] * 1.3), bone, l3 - 0.15, "bone", chamfer=0.1), at=(0, 0, -l3 + 0.1))
+    both(rig, "AnkleL", "LegLeft", "toe_pad",
+         lambda: prims.profile_x([(-heel, -h), (toe, -h), (toe, -h + 0.3), (toe - 0.9, -h + 0.75), (0.5, 0.25), (-0.6, 0.25),
+                                  (-heel, -h + 0.45)], foot_width, "pad", chamfer=0.09))

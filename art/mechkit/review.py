@@ -228,6 +228,7 @@ def sheets(rig, out_dir, others=()):
                 tiles.append(t("tile_self"))
         _montage(*tiles, "-tile", f"{len(tiles)}x1", "-geometry", "+16+8", "-gravity", "south", "-background", "white",
                  t("row_lineup"))
+        _magick(t("row_lineup"), "-colorspace", "Gray", os.path.join(out_dir, "lineup.png"))  # the roster row on its own
         _magick(t("row_big"), t("row_small"), t("row_lineup"), "-background", "white", "-gravity", "center", "-append",
                 "-colorspace", "Gray", out["silhouette"])
 
