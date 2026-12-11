@@ -49,6 +49,7 @@ public partial class MechNode : Node3D
         Name = Unit.Name;
         ProcessPhysicsPriority = -10; // after pilots, before the battle tick
         Rig = MechRig.Build(this, Sim.Chassis, Accent, BaseColor);
+        PaintNumber();
         SyncSectionVisibility();
 
         Tag = new Label3D
@@ -102,6 +103,43 @@ public partial class MechNode : Node3D
     {
         if (report.SectionDestroyed) SyncSectionVisibility();
         UpdateTag();
+    }
+
+    /// <summary>The unit's number in its team (1-based), painted on the hull at the model's marking spots; 0 = none.</summary>
+    public int Number;
+
+    /// <summary>The number's paint: an off-white that still reads on the base and the pattern colour.</summary>
+    [Export] public Color NumberColor = new(0.86f, 0.85f, 0.8f, 0.9f);
+
+    /// <summary>
+    /// Projects the unit number onto the hull at each of the model's marking anchors (Decal__ nodes: -Z out of the
+    /// surface, +Y up, scale = height in metres). Shallow, so it never shows through on the far side.
+    /// </summary>
+    private void PaintNumber()
+    {
+        if (Number <= 0 || Rig.Decals.Count == 0) return;
+        var texture = ProceduralTextures.Number(Number);
+        float aspect = (float)texture.GetWidth() / texture.GetHeight();
+        foreach (var (name, joint, local) in Rig.Decals)
+        {
+            float height = local.Basis.Scale.X / Rig.Scale;
+            var anchor = new Node3D { Name = "Number_" + name, Transform = new Transform3D(local.Basis.Orthonormalized(), local.Origin) };
+            joint.AddChild(anchor);
+            anchor.AddChild(new Decal
+            {
+                // Seen from outside: right is the anchor's -X, the projection runs along its +Z (into the surface).
+                Transform = new Transform3D(new Basis(new Vector3(-1, 0, 0), new Vector3(0, 0, -1), new Vector3(0, -1, 0)), Vector3.Zero),
+                Size = new Vector3(height * aspect, 0.7f / Rig.Scale, height),
+                TextureAlbedo = texture,
+                Modulate = NumberColor,
+                NormalFade = 0.4f,
+                UpperFade = 0.05f,
+                LowerFade = 0.05f,
+                DistanceFadeEnabled = true,
+                DistanceFadeBegin = 180f,
+                DistanceFadeLength = 40f,
+            });
+        }
     }
 
     private bool[]? _wreckTwin;

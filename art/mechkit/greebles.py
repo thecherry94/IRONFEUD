@@ -99,6 +99,25 @@ def rail(length, standoff=0.12, name="rail"):
     return _object(name, bm, "metal")
 
 
+def decal(rig, name, joint, at, normal, size, up=(0, 0, 1)):
+    """A spot for a painted marking (the unit number): an exported anchor, no mesh. `at` and `normal` (pointing out of
+    the surface) are in the joint's frame; `size` is the marking's height in metres. The anchor's +Y is the normal and
+    its +Z the marking's up, so the game can project the marking onto whatever surface is there."""
+    y = Vector(normal).normalized()
+    z = Vector(up) - Vector(up).dot(y) * y
+    z = z.normalized() if z.length > 1e-4 else Vector((0, 1, 0))
+    x = y.cross(z)
+    e = bpy.data.objects.new(f"Decal__{name}", None)
+    e.empty_display_type = "SINGLE_ARROW"
+    bpy.context.scene.collection.objects.link(e)
+    e.parent = rig.joints[joint]
+    e.matrix_parent_inverse = Matrix.Identity(4)
+    basis = Matrix((x, y, z)).transposed().to_4x4()
+    e.matrix_basis = Matrix.Translation(at) @ basis @ Matrix.Scale(size, 4)
+    rig.extras.append(e)
+    return e
+
+
 def cables(count, length, spread, seed=0, paint="metal", name="cables"):
     """A bundle of severed cables: they leave the surface (the x-z plane at the origin, facing +Y) within `spread`
     metres across, and hang down -Z up to `length`, each a little different. For wreck parts: what shows once the

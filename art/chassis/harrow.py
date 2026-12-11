@@ -135,6 +135,10 @@ def detail(rig):
         stump["finish"] = "plain"
         stump.location = (sx * (abs(shoulder.x) - 0.45), shoulder.y, shoulder.z)
         rig.part("Torso", section, f"stump_{side}", stump, wreck=True, space="local")
+    # Unit numbers on the outer faces of the shoulder housings.
+    greebles.decal(rig, "shoulder_l", "Torso", (-4.3, -0.35, 3.35), (-1, 0, 0), 0.75)
+    greebles.decal(rig, "shoulder_r", "Torso", (4.88, -0.9, 3.65), (1, 0, 0), 1.1)
+
     # Severed cables: they show where a section has been shot away (wreck parts), some in the pattern colour.
     def wires(joint, section, name, at, rot, count, length, spread, seed):
         for k, paint in enumerate(("pattern", "metal")):

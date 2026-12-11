@@ -67,11 +67,14 @@ public partial class Battlefield : Node3D
         _marks = new HitMarks { Name = "HitMarks" };
         AddChild(_marks);
         battle.Scarred += (unit, mark) => { if (NodeOf(unit) is { } node) _marks.Add(node, mark); };
+        var perTeam = new Dictionary<int, int>();
         foreach (var u in battle.Units)
         {
+            perTeam[u.Team] = perTeam.GetValueOrDefault(u.Team) + 1;
             var node = new MechNode
             {
                 Unit = u,
+                Number = perTeam[u.Team],
                 Accent = teamColors ? TeamAccent[u.Team % 2] : MechRig.DefaultAccent,
                 BaseColor = teamColors ? TeamBase[u.Team % 2] : MechRig.DefaultBase,
             };

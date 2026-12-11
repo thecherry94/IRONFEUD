@@ -161,6 +161,31 @@ public static class ProceduralTextures
         return (ImageTexture.CreateFromImage(albedo), ImageTexture.CreateFromImage(emission));
     }
 
+    /// <summary>
+    /// A unit number as painted on the hull: block digits (<see cref="StencilDigits"/>), white on transparent with
+    /// chipped paint, two digits ("07"). Tint it with Decal.Modulate.
+    /// </summary>
+    public static ImageTexture Number(int number)
+    {
+        string text = Mathf.Clamp(number, 0, 99).ToString("00");
+        const int cell = 12;
+        int w = StencilDigits.Columns(text.Length) * cell, h = StencilDigits.Rows * cell;
+        var rng = new DeterministicRng((uint)(977 + number));
+        var chips = new (int X, int Y, int R)[14];
+        for (int k = 0; k < chips.Length; k++) chips[k] = ((int)(rng.NextFloat() * w), (int)(rng.NextFloat() * h), 2 + (int)(rng.NextFloat() * 5f));
+        var img = Image.CreateEmpty(w, h, true, Image.Format.Rgba8);
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            float a = StencilDigits.On(text, x / cell, y / cell) ? 0.92f : 0f;
+            foreach (var (cx, cy, r) in chips)
+                if ((x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r) a *= 0.15f;
+            img.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+        }
+        img.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(img);
+    }
+
     private static void Blend(Image img, int x0, int y0, int w, int h, Color c, float a)
     {
         int s = img.GetWidth(), t = img.GetHeight();

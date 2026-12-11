@@ -80,6 +80,21 @@ class Greebles(unittest.TestCase):
         self.assertEqual(len(again.data.vertices), len(c.data.vertices))
         self.assertAlmostEqual(again.data.vertices[7].co.z, c.data.vertices[7].co.z, places=6)  # same seed, same bundle
 
+    def test_decal_anchor_faces_out_of_the_surface_upright(self):
+        rigmod.reset_scene()
+        rig = rigmod.load("Harrow", path=FIXTURE)
+        e = greebles.decal(rig, "shoulder_l", "Torso", (-3.0, 0.2, 3.0), (-1, 0, 0.3), 0.8)
+        self.assertEqual(e.name, "Decal__shoulder_l")
+        self.assertIs(e.parent, rig.joints["Torso"])
+        self.assertIn(e, rig.extras)
+        m = e.matrix_basis
+        out, up = (m.to_3x3() @ Vector((0, 1, 0))), (m.to_3x3() @ Vector((0, 0, 1)))
+        self.assertAlmostEqual(out.length, 0.8, places=4)          # the size rides the scale
+        self.assertGreater(out.normalized().dot(Vector((-1, 0, 0.3)).normalized()), 0.999)
+        self.assertGreater(up.z, 0.0)
+        self.assertAlmostEqual(up.dot(out), 0.0, places=4)
+        self.assertAlmostEqual(m.translation.x, -3.0, places=5)
+
     def test_piston_adds_two_named_anchor_empties(self):
         rig = rigmod.load("Harrow", path=FIXTURE)
         a, b = greebles.piston(rig, "knee_l", "HipL", (0.0, 0.5, -1.5), "KneeL", (0.0, 0.4, -1.0), outer_radius=0.14, rod_radius=0.08)
