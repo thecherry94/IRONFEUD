@@ -71,6 +71,7 @@ IRONFEUD_RIGEXPORT=1 dotnet test tests/ --filter RigData              # chassis 
 tools/blender.sh --background --python art/build.py -- harrow --review --export   # build, validate, review sheets (art/out/harrow/), assets/mechs/harrow.glb
 tools/blender.sh --background --python art/tests/run.py              # mechkit tests, run inside Blender
 tools/capture.sh <name> [-- --boxes]; tools/capture.sh compare <a> <b>   # in-engine line-up + parade stills (art/out/captures/)
+# --strip=ArmLeft,TorsoRight,LegLeft,Cockpit starts every mech with those sections destroyed (damage looks).
 # --boxes dresses every mech with the old box placeholder (a chassis without a model always uses it).
 ```
 Pinned: `Godot 4.7.2 .NET` (Godot.NET.Sdk 4.7.2), all projects target `net8.0` (built with .NET SDK 10).

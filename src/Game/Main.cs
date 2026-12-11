@@ -49,6 +49,7 @@ public partial class Main : Node3D
     private (float Theta, float Phi, float Radius)? _orbit;
     private uint _round;
     private bool _rangeDemo, _gaitDebug, _aiOverlay = true;
+    private readonly List<MechSection> _strip = new();
     private MapKind _map = MapKind.NoMansLand;
     private CameraMode? _cameraOverride;
     private readonly Dictionary<string, Personality> _personalities = new();
@@ -116,6 +117,10 @@ public partial class Main : Node3D
                 case "--camera=overview": _cameraOverride = CameraMode.Overview; break;
             }
             if (arg.StartsWith("--seed=") && uint.TryParse(arg[7..], out uint seed)) ArenaSeed = seed;
+            // --strip=ArmLeft,TorsoRight,...: every mech starts with these sections destroyed (damage looks, captures).
+            if (arg.StartsWith("--strip="))
+                foreach (string name in arg[8..].Split(','))
+                    if (System.Enum.TryParse(name, true, out MechSection lost)) _strip.Add(lost);
             if (arg.StartsWith("--select=") && int.TryParse(arg[9..], out int sel)) _selectAtStart = sel;
             // --orbit=theta,phi,radius: a fixed orbit camera for captures (radians, radius in the target's size units).
             if (arg.StartsWith("--orbit=") && arg[8..].Split(',') is { Length: 3 } o
@@ -205,6 +210,11 @@ public partial class Main : Node3D
             _session.AddChild(pilot);
         }
         else Input.MouseMode = Input.MouseModeEnum.Visible;
+
+        foreach (var mech in _battlefield.Mechs)
+            foreach (var lost in _strip)
+                for (int i = 0; i < 400 && !mech.Sim.Damage.IsDestroyed(lost); i++)
+                    mech.OnDamaged(mech.Sim.Damage.Apply(lost, 5f));
 
         if (mode == GameMode.Range)
         {

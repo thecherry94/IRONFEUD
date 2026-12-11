@@ -103,10 +103,37 @@ public partial class MechNode : Node3D
         UpdateTag();
     }
 
+    private bool[]? _wreckTwin;
+
+    /// <summary>
+    /// Shows the damage on the body. A modelled mech follows <see cref="SectionVisibility"/> part by part (arms come
+    /// off and leave a stump, torsos and legs are stripped to the frame) and drops the weapons of lost sections; a
+    /// box-dressed one just loses its arms.
+    /// </summary>
     private void SyncSectionVisibility()
     {
-        Rig.Arms[0].Shoulder.Visible = !Sim.Damage.IsDestroyed(MechSection.ArmLeft);
-        Rig.Arms[1].Shoulder.Visible = !Sim.Damage.IsDestroyed(MechSection.ArmRight);
+        if (!Rig.Modelled)
+        {
+            Rig.Arms[0].Shoulder.Visible = !Sim.Damage.IsDestroyed(MechSection.ArmLeft);
+            Rig.Arms[1].Shoulder.Visible = !Sim.Damage.IsDestroyed(MechSection.ArmRight);
+            return;
+        }
+        var parts = Rig.Parts;
+        if (_wreckTwin == null)
+        {
+            _wreckTwin = new bool[parts.Count];
+            for (int i = 0; i < parts.Count; i++)
+            {
+                var p = parts[i].Name;
+                if (p.Wreck) continue;
+                foreach (var (o, _) in parts)
+                    if (o.Wreck && o.Joint == p.Joint && o.Section == p.Section && o.Name == p.Name) _wreckTwin[i] = true;
+            }
+        }
+        for (int i = 0; i < parts.Count; i++)
+            parts[i].Node.Visible = SectionVisibility.Visible(parts[i].Name, _wreckTwin[i], Sim.Damage.IsDestroyed);
+        foreach (var (index, weapon) in Rig.Weapons)
+            weapon.Visible = !Sim.Damage.IsDestroyed(Sim.Weapons.Mounts[index].Section);
     }
 
     private void UpdateTag()

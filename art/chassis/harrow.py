@@ -133,4 +133,9 @@ def detail(rig):
         stump["finish"] = "plain"
         stump.location = (sx * (abs(shoulder.x) - 0.45), shoulder.y, shoulder.z)
         rig.part("Torso", section, f"stump_{side}", stump, wreck=True, space="local")
+    # The canopy shot out: the same shape as a dark, glassless shell (it replaces the glass once the cockpit is lost).
+    shell = prims.profile_x([(-0.5, -0.35), (0.6, -0.3), (0.35, 0.35), (-0.5, 0.5)], 1.3, "canopy", chamfer=0.06)
+    masks.paint(shell, "metal")
+    shell["finish"] = "plain"
+    rig.part("Head", "Cockpit", "canopy", shell, wreck=True, space="local")
     rig.asymmetric.update({"lamp_0_rim", "lamp_0_lens", "lamp_1_rim", "lamp_1_lens", "antenna"})
