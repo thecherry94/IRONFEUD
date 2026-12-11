@@ -55,7 +55,8 @@ on top of tactical mech battles. Two layers, one hard boundary:
 ```bash
 dotnet build IRONFEUD.sln          # compile everything (bare `dotnet build` fails: .sln and .csproj share the root)
 godot --path . &                   # run the editor/game (Godot .NET build on PATH)
-godot --path . --headless --quit   # import/validate project in CI or before commits
+godot --path . --headless --quit   # validate the project in CI or before commits
+godot --path . --headless --import # import new or changed assets (a rebuilt .glb); --quit alone does not
 dotnet test tests/                 # pure-logic unit tests (xUnit)
 # Modes: --watch=lance|1v1|2v2 (AI vs AI, default lance: one of each class per side), --play=1v1|2v2, --range (firing range),
 # --parade (every design running laps, for gait work), --lineup (every design standing in a row: silhouette check); in game F5-F11.
@@ -65,6 +66,12 @@ dotnet test tests/                 # pure-logic unit tests (xUnit)
 # --map=nml|hills|flat picks the battle map (T cycles; No Man's Land is the default); --seed=N varies it:
 godot --path . --resolution 960x540 --fixed-fps 30 --write-movie /tmp/ironfeud-cap/f.png --quit-after 600 -- --watch=2v2
 dotnet test tests/ --filter AiDuels --logger "console;verbosity=detailed"   # headless AI duel summary
+# Mech models (docs/superpowers/specs/2026-12-11-visual-redesign-design.md). MechChassis is the only source of dimensions:
+IRONFEUD_RIGEXPORT=1 dotnet test tests/ --filter RigData              # chassis -> art/rigdata/*.json (a test fails when stale)
+tools/blender.sh --background --python art/build.py -- harrow --review --export   # build, validate, review sheets (art/out/harrow/), assets/mechs/harrow.glb
+tools/blender.sh --background --python art/tests/run.py              # mechkit tests, run inside Blender
+tools/capture.sh <name> [-- --boxes]; tools/capture.sh compare <a> <b>   # in-engine line-up + parade stills (art/out/captures/)
+# --boxes dresses every mech with the old box placeholder (a chassis without a model always uses it).
 ```
 Pinned: `Godot 4.7.2 .NET` (Godot.NET.Sdk 4.7.2), all projects target `net8.0` (built with .NET SDK 10).
 
@@ -85,6 +92,11 @@ src/
   Audio/            AudioDirector (pooled 3D one-shots, sample sets in assets/audio/<set>/ override synthesis), ServoVoice
   Game/             Main (modes/sessions), Battlefield (steps + renders BattleSim), Arena (renders ArenaMap),
                     CameraRig (chase/cockpit/orbit/overview), PlayerMechController, Hud, Effects, GameInput
+  Mech/             (also) MechModelParts: attaches assets/mechs/<model>.glb parts to the rig joints, boxes as fallback
+art/                Blender side of the mech models, hidden from Godot (.gdignore): build.py, mechkit/ (rig, blockout, prims,
+                    finish, validate, review, export), chassis/<name>.py, rigdata/ (generated), tests/, out/ (git-ignored)
+assets/mechs/       generated <chassis>.glb (committed): rigid parts named <Joint>__<Section>__<name>, see PartName
+tools/              blender.sh (pinned official Blender 5.2 LTS outside the repo; the distro build is refused), capture.sh
 scenes/             main.tscn (thin: just the Main script)
 tests/              xUnit project referencing IronFeud.Logic
 docs/               design notes (read on demand); docs/research/mech-genre/report.md = genre research + roadmap
@@ -155,6 +167,11 @@ real sounds for the new weapons.
   lance report over 80 games (20-game runs swung heavies' kills 0.6-1.0).
 - **Design intent: distinct complementary roles, not parity;** prefer buffing the weaker option over nerfing.
 - **Statistical tests need samples:** several seeds and a margin, or a one-number change reshuffles RNG and flips them.
+- **Blender scripting:** the Python API changed between 4.x and 5.x and model memory of it is unreliable. Before
+  using a `bpy` call that is not already in `art/`, check it (introspect in Blender, or the Blender MCP server's API
+  docs). Enum lists on RNA types can be dynamic: ask a real scene, not the type.
+- **Orbit captures:** `--orbit=theta,phi,radius` takes phi as the angle from vertical (1.3 is a level view, 0.2 looks
+  straight down) and the radius in metres at medium size (about 30).
 - **Captures:** Godot runs the assembly from the last `dotnet build IRONFEUD.sln`; rebuild the solution, not just the
   logic library, or captures show old behaviour. `--write-movie` runs far below real time and its window can take
   keyboard focus (stray keys corrupt a capture: re-run if frames look wrong). Don't `pkill -f` a pattern that matches

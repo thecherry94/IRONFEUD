@@ -116,8 +116,8 @@ public static class MechModelParts
             node.Owner = null;
             joint.AddChild(node);
             node.Transform = unscale;
-            if (node is MeshInstance3D mesh && mesh.GetSurfaceOverrideMaterialCount() > 0 && mesh.Mesh?.SurfaceGetMaterial(0) == null)
-                mesh.MaterialOverride = rig.DefaultPartMaterial;
+            // Until the paint shader reads the model's masks, every part wears the painted armour material.
+            if (node is MeshInstance3D mesh) mesh.MaterialOverride = rig.DefaultPartMaterial;
             rig.Parts.Add((pn, node));
         }
         foreach (var (index, joint, position) in mounts) rig.Mounts[index] = (joint, position / s);
