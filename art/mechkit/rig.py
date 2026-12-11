@@ -45,8 +45,9 @@ def side_section(prefix, joint):
 
 
 class Rig:
-    def __init__(self, data):
+    def __init__(self, data, stand=None):
         self.data = data
+        self._stand = stand  # joint world matrices of an overridden standing pose (gate-1 variants)
         self.model = data["model"]
         self.scale = data["scale"]
         self.joints = {}
@@ -82,6 +83,8 @@ class Rig:
         bpy.context.view_layer.update()
 
     def joint_world(self, pose, name):
+        if self._stand is not None and pose == "stand":
+            return self._stand[name].copy()
         t = self.data["poses"][pose]["joints"][name]
         return Matrix.Translation(to_blender(t["pos"])) @ quat_to_blender(t["rot"]).to_matrix().to_4x4()
 
@@ -131,11 +134,86 @@ class Rig:
         return obj
 
 
+OVERRIDES = ("L1", "L2", "L3", "HipWidth", "HipRootY", "TorsoBaseY", "TorsoY", "HeadOffset", "ShoulderOffset", "ElbowOffset",
+             "ToeLength", "HeelLength", "AnkleHeight", "Mounts", "LegsFrom")
+
+
+def _read(model):
+    with open(os.path.join(RIGDATA, model.lower() + ".json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _locals(data):
+    """Each joint's standing transform in its parent's frame."""
+    world = {}
+    for j in data["joints"]:
+        t = data["poses"]["stand"]["joints"][j["name"]]
+        world[j["name"]] = Matrix.Translation(to_blender(t["pos"])) @ quat_to_blender(t["rot"]).to_matrix().to_4x4()
+    return {j["name"]: (world[j["parent"]].inverted() @ world[j["name"]] if j["parent"] else world[j["name"]]) for j in data["joints"]}
+
+
+def _override(data, o):
+    """A variant's proportions (true metres, Godot axes, the names MechChassis uses) applied to the standing pose.
+
+    The joints keep their standing rotations and get new rest offsets; the pelvis is then lifted so the ankles sit at
+    ankle height. Only the standing pose survives: the others belong to the real chassis and its solver.
+    LegsFrom borrows another chassis' leg layout and standing leg angles (a digitigrade variant of a plantigrade body).
+    """
+    unknown = sorted(set(o) - set(OVERRIDES))
+    if unknown:
+        raise ValueError(f"unknown rig override(s) {unknown}; allowed: {OVERRIDES}")
+    local = _locals(data)
+    if "LegsFrom" in o:
+        donor = _read(o["LegsFrom"])
+        donor_local = _locals(donor)
+        legs = [j for j in donor["joints"] if j["name"][:-1] in ("LegRoot", "Hip", "Knee", "Hock", "Ankle")]
+        data["joints"] = [data["joints"][0]] + legs + [j for j in data["joints"][1:] if j["name"][:-1] not in ("LegRoot", "Hip", "Knee", "Hock", "Ankle")]
+        root_l = local["LegRootL"].translation.copy()
+        for j in legs:
+            local[j["name"]] = donor_local[j["name"]].copy()
+        for side, sign in (("L", 1), ("R", -1)):
+            local["LegRoot" + side].translation = Vector((sign * root_l.x, root_l.y, root_l.z))
+        data["legs"] = donor["legs"]
+    digi = data["legs"] == "digitigrade"
+
+    def set_offset(name, vec):
+        local[name].translation = vec
+
+    for side, sign in (("L", -1.0), ("R", 1.0)):
+        root = local["LegRoot" + side].translation
+        set_offset("LegRoot" + side, Vector((sign * o.get("HipWidth", abs(root.x)), root.y, o.get("HipRootY", root.z))))
+        chain = ["Knee", "Hock", "Ankle"] if digi else ["Knee", "Ankle"]
+        for joint, key in zip(chain, ("L1", "L2", "L3")):
+            if key in o:
+                set_offset(joint + side, Vector((0, 0, -o[key])))
+        for joint, key in (("Shoulder", "ShoulderOffset"), ("Elbow", "ElbowOffset")):
+            if key in o:
+                x, y, z = o[key]
+                set_offset(joint + side, to_blender((sign * x, y, z)))
+    if "TorsoBaseY" in o:
+        set_offset("TorsoBase", Vector((0, 0, o["TorsoBaseY"])))
+    if "TorsoY" in o:
+        set_offset("Torso", Vector((0, 0, o["TorsoY"])))
+    if "HeadOffset" in o:
+        set_offset("Head", to_blender(o["HeadOffset"]))
+
+    for key, name in (("ToeLength", "toe"), ("HeelLength", "heel"), ("AnkleHeight", "ankleHeight")):
+        if key in o:
+            data["foot"][name] = o[key]
+    for index, pos in o.get("Mounts", {}).items():
+        data["mounts"][int(index)]["pos"] = list(pos)
+
+    world = {}
+    for j in data["joints"]:
+        world[j["name"]] = (world[j["parent"]] @ local[j["name"]]) if j["parent"] else local[j["name"]].copy()
+    lift = data["foot"]["ankleHeight"] - (world["AnkleL"].translation.z + world["AnkleR"].translation.z) / 2
+    lifted = Matrix.Translation((0, 0, lift))
+    stand = {name: lifted @ m for name, m in world.items()}
+    data["poses"] = {"stand": {"joints": {}, "spheres": [], "boxes": []}}
+    return stand
+
+
 def load(model, overrides=None):
-    """Builds the rig for a chassis ('Harrow') in the current scene, standing."""
-    path = os.path.join(RIGDATA, model.lower() + ".json")
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
-    if overrides:
-        raise NotImplementedError("rig overrides arrive with the gate-1 variants")
-    return Rig(data)
+    """Builds the rig for a chassis ('Harrow') in the current scene, standing. `overrides` is for gate-1 variants."""
+    data = _read(model)
+    return Rig(data, _override(data, overrides) if overrides else None)

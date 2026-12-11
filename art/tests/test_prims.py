@@ -97,3 +97,40 @@ class Finish(unittest.TestCase):
         bm.from_mesh(twin.data)
         self.assertGreater(bm.calc_volume(signed=True), 0)  # mirrored without turning inside out
         bm.free()
+
+
+class MorePrims(unittest.TestCase):
+    def setUp(self):
+        rigmod.reset_scene()
+
+    def volume(self, obj):
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        v = bm.calc_volume(signed=True)
+        bm.free()
+        return v
+
+    def test_tapered_box_narrows_to_its_top_and_can_lean(self):
+        t = prims.tapered_box((2.0, 3.0), (1.0, 1.5), 4.0, "t", top_offset=(0.0, 0.5), chamfer=0.1)
+        d = dims(t)
+        self.assertAlmostEqual(d.z, 4.0, places=4)
+        self.assertAlmostEqual(d.x, 2.0, delta=0.1)  # a chamfer trims the slanted corners a little
+        zs = [v.co.z for v in t.data.vertices]
+        top = [v.co for v in t.data.vertices if v.co.z > max(zs) - 0.2]
+        self.assertLess(max(c.x for c in top) - min(c.x for c in top), 1.1)
+        self.assertGreater(sum(c.y for c in top) / len(top), 0.3)  # leans forward
+        self.assertGreater(self.volume(t), 0)
+        self.assertAlmostEqual(min(zs), 0.0, places=5)  # sits on its base
+
+    def test_profile_x_extrudes_a_side_view_across_the_width(self):
+        p = prims.profile_x([(0, 0), (2, 0), (2, 1), (1, 2), (0, 1)], 3.0, "p", chamfer=0.1)
+        d = dims(p)
+        self.assertAlmostEqual(d.x, 3.0, places=4)
+        self.assertAlmostEqual(d.y, 2.0, places=4)
+        self.assertAlmostEqual(d.z, 2.0, delta=0.1)  # the chamfer trims the peak
+        self.assertGreater(self.volume(p), 0)
+
+    def test_profile_x_can_taper_across_the_width(self):
+        p = prims.profile_x([(0, 0), (2, 0), (2, 2), (0, 2)], 3.0, "p", taper=0.5)
+        outer = [v.co for v in p.data.vertices if abs(v.co.x) > 1.4]
+        self.assertLess(max(c.z for c in outer) - min(c.z for c in outer), 1.01)  # the ends are half as tall
