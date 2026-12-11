@@ -75,6 +75,7 @@ public partial class Battlefield : Node3D
                 Accent = teamColors ? TeamAccent[u.Team % 2] : MechRig.DefaultAccent,
                 BaseColor = teamColors ? TeamBase[u.Team % 2] : MechRig.DefaultBase,
             };
+            node.PartsShed += (mech, parts) => Effects?.Shed(mech, parts, p => battle.Map.Height(p.X, p.Z));
             AddChild(node);
             _nodes[u] = node;
             _mechs.Add(node);

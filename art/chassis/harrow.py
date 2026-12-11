@@ -8,6 +8,8 @@ from the gun. One feature pushed hard, everything else restrained: it reads as a
 Still the gate-1 blockout (grey masses, weapon masses named wpn_*); plates and detail come in stage 2. Proportions
 live in MechChassis.HarrowBody.
 """
+import math
+
 from mathutils import Vector
 
 from mechkit import greebles, masks, prims
@@ -133,6 +135,22 @@ def detail(rig):
         stump["finish"] = "plain"
         stump.location = (sx * (abs(shoulder.x) - 0.45), shoulder.y, shoulder.z)
         rig.part("Torso", section, f"stump_{side}", stump, wreck=True, space="local")
+    # Severed cables: they show where a section has been shot away (wreck parts), some in the pattern colour.
+    def wires(joint, section, name, at, rot, count, length, spread, seed):
+        for k, paint in enumerate(("pattern", "metal")):
+            bundle = greebles.cables(count - k, length, spread, seed=seed * 2 + k, paint=paint)
+            bundle.location, bundle.rotation_euler = at, rot
+            rig.part(joint, section, f"{name}_{'ab'[k]}", bundle, wreck=True, space="local")
+            rig.asymmetric.add(f"{name}_{'ab'[k]}")  # torn at random: no two bundles alike
+
+    for side, sx, arm, torso, leg in (("l", -1, "ArmLeft", "TorsoLeft", "LegLeft"), ("r", 1, "ArmRight", "TorsoRight", "LegRight")):
+        outward = (0, 0, -sx * math.pi / 2)
+        wires("Torso", arm, f"wires_arm_{side}", (sx * (abs(shoulder.x) + 0.3), shoulder.y, shoulder.z + 0.15), outward, 4, 1.2, 0.7, 11 + sx)
+        wires("Torso", torso, f"wires_front_{side}", (sx * 2.17, 1.59, 2.5), (0, 0, 0), 5, 1.4, 1.2, 21 + sx)
+        wires("Torso", torso, f"wires_flank_{side}", (sx * 2.97, 0.1, 2.3), outward, 4, 1.2, 1.6, 31 + sx)
+        wires("Hip" + side.upper(), leg, "wires_thigh", (0, 0.99, -0.9), (0, 0, 0), 3, 0.9, 1.2, 41 + sx)
+        wires("Knee" + side.upper(), leg, "wires_shin", (0, 0.9, -0.9), (0, 0, 0), 3, 0.8, 1.2, 51 + sx)
+
     # The canopy shot out: the same shape as a dark, glassless shell (it replaces the glass once the cockpit is lost).
     shell = prims.profile_x([(-0.5, -0.35), (0.6, -0.3), (0.35, 0.35), (-0.5, 0.5)], 1.3, "canopy", chamfer=0.06)
     masks.paint(shell, "metal")

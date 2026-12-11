@@ -66,6 +66,20 @@ class Greebles(unittest.TestCase):
         self.assertAlmostEqual(d.x, 1.5, delta=0.05)
         self.assertAlmostEqual(d.y, 0.12, delta=0.04)
 
+    def test_cables_leave_the_surface_and_hang_down(self):
+        c = greebles.cables(5, 1.2, 0.8, seed=3, paint="pattern")
+        cs = [Vector(v) for v in c.bound_box]
+        self.assertLess(min(v.y for v in cs), 0.0)        # rooted in the surface
+        self.assertGreater(max(v.y for v in cs), 0.15)    # standing off it
+        self.assertLess(min(v.z for v in cs), -0.6)       # hanging
+        self.assertGreater(min(v.z for v in cs), -1.6)
+        self.assertLess(dims(c).x, 1.6)
+        self.assertTrue(closed(c))
+        self.assertLess(tris(c), 5 * 60)
+        again = greebles.cables(5, 1.2, 0.8, seed=3)
+        self.assertEqual(len(again.data.vertices), len(c.data.vertices))
+        self.assertAlmostEqual(again.data.vertices[7].co.z, c.data.vertices[7].co.z, places=6)  # same seed, same bundle
+
     def test_piston_adds_two_named_anchor_empties(self):
         rig = rigmod.load("Harrow", path=FIXTURE)
         a, b = greebles.piston(rig, "knee_l", "HipL", (0.0, 0.5, -1.5), "KneeL", (0.0, 0.4, -1.0), outer_radius=0.14, rod_radius=0.08)

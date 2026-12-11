@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using IronFeud.Core;
 using IronFeud.Logic.AI;
@@ -105,6 +106,9 @@ public partial class MechNode : Node3D
 
     private bool[]? _wreckTwin;
 
+    /// <summary>Parts and weapons that just came off a modelled mech (still at their last place): the effects make debris of them.</summary>
+    public event System.Action<MechNode, List<Node3D>>? PartsShed;
+
     /// <summary>
     /// Shows the damage on the body. A modelled mech follows <see cref="SectionVisibility"/> part by part (arms come
     /// off and leave a stump, torsos and legs are stripped to the frame) and drops the weapons of lost sections; a
@@ -130,10 +134,17 @@ public partial class MechNode : Node3D
                     if (o.Wreck && o.Joint == p.Joint && o.Section == p.Section && o.Name == p.Name) _wreckTwin[i] = true;
             }
         }
+        List<Node3D>? shed = null;
+        void Show(Node3D node, bool visible)
+        {
+            if (node.Visible && !visible) (shed ??= new()).Add(node);
+            node.Visible = visible;
+        }
         for (int i = 0; i < parts.Count; i++)
-            parts[i].Node.Visible = SectionVisibility.Visible(parts[i].Name, _wreckTwin[i], Sim.Damage.IsDestroyed);
+            Show(parts[i].Node, SectionVisibility.Visible(parts[i].Name, _wreckTwin[i], Sim.Damage.IsDestroyed));
         foreach (var (index, weapon) in Rig.Weapons)
-            weapon.Visible = !Sim.Damage.IsDestroyed(Sim.Weapons.Mounts[index].Section);
+            Show(weapon, !Sim.Damage.IsDestroyed(Sim.Weapons.Mounts[index].Section));
+        if (shed != null) PartsShed?.Invoke(this, shed);
     }
 
     private void UpdateTag()

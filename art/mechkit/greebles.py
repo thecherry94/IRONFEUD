@@ -99,6 +99,36 @@ def rail(length, standoff=0.12, name="rail"):
     return _object(name, bm, "metal")
 
 
+def cables(count, length, spread, seed=0, paint="metal", name="cables"):
+    """A bundle of severed cables: they leave the surface (the x-z plane at the origin, facing +Y) within `spread`
+    metres across, and hang down -Z up to `length`, each a little different. For wreck parts: what shows once the
+    armour over them is gone."""
+    import random
+    rnd = random.Random(seed)
+    bm = bmesh.new()
+    sides = 5
+    for _ in range(count):
+        x, z = (rnd.random() - 0.5) * spread, (rnd.random() - 0.5) * 0.4 * spread
+        out, drop, radius = 0.15 + 0.25 * rnd.random(), length * (0.4 + 0.6 * rnd.random()), 0.035 + 0.02 * rnd.random()
+        sway = Vector(((rnd.random() - 0.5) * 0.5, (rnd.random() - 0.3) * 0.4, 0))
+        path = [Vector((x, -0.08, z)), Vector((x, out, z)), Vector((x, out + 0.06, z - 0.5 * drop)) + 0.4 * sway,
+                Vector((x, out, z - drop)) + sway]
+        rings = []
+        for i, p in enumerate(path):
+            tangent = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+            side = tangent.cross(Vector((1, 0, 0)))
+            side = side.normalized() if side.length > 1e-3 else Vector((0, 0, 1))
+            up = side.cross(tangent).normalized()
+            rings.append([bm.verts.new(p + radius * (math.cos(a) * side + math.sin(a) * up))
+                          for a in (2 * math.pi * k / sides for k in range(sides))])
+        for a, b in zip(rings, rings[1:]):
+            for k in range(sides):
+                bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
+        bm.faces.new(rings[0])
+        bm.faces.new(rings[-1])
+    return _object(name, bm, paint)
+
+
 def piston(rig, name, joint_a, at_a, joint_b, at_b, outer_radius=0.14, rod_radius=0.08):
     """A hydraulic ram between two joints. It has no mesh here: the two anchors are exported and the game stretches a
     cylinder and a rod between them every frame (MechRig.AddPiston), so the ram follows the motion. Positions are in

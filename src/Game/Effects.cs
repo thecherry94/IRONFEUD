@@ -101,6 +101,144 @@ public partial class Effects : Node3D
     private float _flashT, _flashMax = 0.1f, _flashEnergy;
     private int _nextPrint, _nextBeam;
     private readonly DeterministicRng _rng = new(99);
+    private PuffPool _sparks = null!;
+
+    /// <summary>A piece shot off a mech: it tumbles away, falls and stays where it lands.</summary>
+    private sealed class Debris
+    {
+        public Node3D Pivot = null!;
+        public Vector3 Velocity, SpinAxis;
+        public float Spin, Radius;
+        public bool Landed;
+        public System.Func<Vector3, float> Ground = null!;
+    }
+
+    private readonly List<Debris> _debris = new();
+
+    /// <summary>Debris pieces kept on the field; the oldest go first.</summary>
+    [Export] public int MaxDebris = 48;
+    [Export] public float DebrisGravity = 14f;
+
+    /// <summary>
+    /// Makes debris of parts that just came off a mech (copies at their last place; the originals are already hidden).
+    /// An arm goes as its two segments; plates and weapons go piece by piece. Thrown outward from the torso.
+    /// </summary>
+    public void Shed(MechNode mech, List<Node3D> parts, System.Func<Vector3, float> ground)
+    {
+        var groups = new Dictionary<Node, List<Node3D>>();
+        foreach (var part in parts)
+        {
+            bool arm = part.GetParent() == mech.Rig.Arms[0].Shoulder || part.GetParent() == mech.Rig.Arms[0].Elbow
+                || part.GetParent() == mech.Rig.Arms[1].Shoulder || part.GetParent() == mech.Rig.Arms[1].Elbow;
+            Node key = arm ? part.GetParent() : part;
+            if (!groups.TryGetValue(key, out var g)) groups[key] = g = new List<Node3D>();
+            g.Add(part);
+        }
+        Vector3 torso = mech.Rig.Torso.GlobalPosition;
+        Vector3 carried = mech.Locomotion.Body.V * new Vector3(-Mathf.Sin(mech.Locomotion.Body.Psi), 0f, -Mathf.Cos(mech.Locomotion.Body.Psi));
+        foreach (var group in groups.Values)
+        {
+            var box = new Aabb();
+            bool first = true;
+            foreach (var part in group)
+            {
+                Aabb b = part is MeshInstance3D mi ? part.GlobalTransform * mi.GetAabb() : new Aabb(part.GlobalPosition - Vector3.One * 0.5f, Vector3.One);
+                box = first ? b : box.Merge(b);
+                first = false;
+            }
+            var pivot = new Node3D { TopLevel = true };
+            AddChild(pivot);
+            pivot.GlobalPosition = box.GetCenter();
+            foreach (var part in group)
+            {
+                var copy = (Node3D)part.Duplicate();
+                copy.Visible = true;
+                pivot.AddChild(copy);
+                copy.GlobalTransform = part.GlobalTransform;
+            }
+            Vector3 away = box.GetCenter() - torso;
+            away.Y = 0f;
+            away = away.LengthSquared() > 0.01f ? away.Normalized() : new Vector3(_rng.NextFloat() - 0.5f, 0f, _rng.NextFloat() - 0.5f).Normalized();
+            var axis = new Vector3(_rng.NextFloat() - 0.5f, _rng.NextFloat() - 0.5f, _rng.NextFloat() - 0.5f);
+            _debris.Add(new Debris
+            {
+                Pivot = pivot,
+                Velocity = carried + away * (2.5f + 4f * _rng.NextFloat()) + new Vector3(_rng.NextFloat() - 0.5f, 0f, _rng.NextFloat() - 0.5f) * 2f
+                    + Vector3.Up * (2f + 4f * _rng.NextFloat()),
+                SpinAxis = axis.LengthSquared() > 1e-4f ? axis.Normalized() : Vector3.Right,
+                Spin = 1f + 3f * _rng.NextFloat(),
+                Radius = 0.3f * box.GetShortestAxisSize() + 0.1f,
+                Ground = ground,
+            });
+        }
+        while (_debris.Count > MaxDebris)
+        {
+            _debris[0].Pivot.QueueFree();
+            _debris.RemoveAt(0);
+        }
+    }
+
+    private void UpdateDebris(float dt)
+    {
+        foreach (var d in _debris)
+        {
+            if (d.Landed) continue;
+            d.Velocity.Y -= DebrisGravity * dt;
+            Vector3 p = d.Pivot.GlobalPosition + d.Velocity * dt;
+            float floor = d.Ground(p) + d.Radius;
+            if (p.Y <= floor)
+            {
+                p.Y = floor;
+                d.Landed = true;
+                _dust.Emit(p, new Vector3(0f, 1.2f, 0f), max: 1.2f, size0: 1f + 2f * d.Radius, grow: 2.5f, opacity: 0.4f, drag: 2f);
+            }
+            else d.Pivot.GlobalBasis = d.Pivot.GlobalBasis.Rotated(d.SpinAxis, d.Spin * dt).Orthonormalized();
+            d.Pivot.GlobalPosition = p;
+        }
+    }
+
+    /// <summary>A burst of electric sparks (severed cabling).</summary>
+    public void Sparks(Vector3 at, int count, float reach = 1f)
+    {
+        for (int k = 0; k < count; k++)
+        {
+            var dir = new Vector3(_rng.NextFloat() - 0.5f, _rng.NextFloat() - 0.2f, _rng.NextFloat() - 0.5f).Normalized();
+            _sparks.Emit(at + dir * 0.2f, dir * (6f + 10f * _rng.NextFloat()) * reach, max: 0.12f + 0.2f * _rng.NextFloat(), size0: 0.22f, grow: -0.3f, opacity: 1f, drag: 3f);
+        }
+    }
+
+    /// <summary>Where a lost section's wound is: the shoulder of an arm, the knee of a leg, the middle of a torso block.</summary>
+    private static Vector3 Wound(MechNode m, MechSection s) => s switch
+    {
+        MechSection.ArmLeft => m.Rig.Arms[0].Shoulder.GlobalPosition,
+        MechSection.ArmRight => m.Rig.Arms[1].Shoulder.GlobalPosition,
+        MechSection.LegLeft => m.Rig.Legs[0].Knee.GlobalPosition,
+        MechSection.LegRight => m.Rig.Legs[1].Knee.GlobalPosition,
+        MechSection.Cockpit => m.Rig.Head.GlobalPosition,
+        _ => m.Sim.Pose.HitVolumes[(int)s].Center.ToGodot(),
+    };
+
+    private static readonly MechSection[] Limbs =
+    {
+        MechSection.TorsoLeft, MechSection.TorsoRight, MechSection.ArmLeft, MechSection.ArmRight, MechSection.LegLeft, MechSection.LegRight, MechSection.Cockpit,
+    };
+
+    /// <summary>Every lost section keeps smoking, and its severed cables spit sparks now and then.</summary>
+    private void WoundSmoke(MechNode m, float dt)
+    {
+        if (!IsInstanceValid(m)) return;
+        foreach (var s in Limbs)
+        {
+            if (!m.Sim.Damage.IsDestroyed(s)) continue;
+            // An arm that went with its side torso smokes from the torso's wound.
+            if (s is MechSection.ArmLeft or MechSection.ArmRight && m.Sim.Damage.IsDestroyed(MechDamage.Parent(s))) continue;
+            Vector3 at = Wound(m, s);
+            if (_rng.NextFloat() < 3.5f * dt)
+                _smoke.Emit(at + new Vector3(_rng.NextFloat() - 0.5f, 0.3f, _rng.NextFloat() - 0.5f) * 0.8f,
+                    new Vector3(-0.5f, 2f + _rng.NextFloat(), -0.25f), max: 2.2f + _rng.NextFloat() * 1.3f, size0: 0.8f, grow: 2.6f, opacity: 0.45f, drag: 0.4f);
+            if (s != MechSection.Cockpit && _rng.NextFloat() < 0.9f * dt) Sparks(at, 3 + (int)(_rng.NextFloat() * 4f), 0.6f);
+        }
+    }
 
     public override void _Ready()
     {
@@ -109,7 +247,9 @@ public partial class Effects : Node3D
 
         _dust = new PuffPool(this, 120, Billboard(
             ProceduralTextures.RadialPuff(Color.Color8(150, 135, 115, 230), Color.Color8(150, 135, 115, 0)), additive: false));
-        _smoke = new PuffPool(this, 120, Billboard(
+        _sparks = new PuffPool(this, 80, Billboard(
+            ProceduralTextures.RadialPuff(Color.Color8(215, 235, 255, 255), Color.Color8(120, 170, 255, 0)), additive: true));
+        _smoke = new PuffPool(this, 260, Billboard(
             ProceduralTextures.RadialPuff(Color.Color8(40, 38, 36, 230), Color.Color8(40, 38, 36, 0)), additive: false));
         var fireGradient = new Gradient
         {
@@ -322,6 +462,7 @@ public partial class Effects : Node3D
     public void OnDamaged(MechNode mech, in DamageReport r, Vector3 at)
     {
         if (!r.SectionDestroyed) return;
+        if (r.Applied != MechSection.Cockpit) Sparks(at, 14);
         Vector3 torso = mech.Sim.Pose.HitVolumes[(int)MechSection.Torso].Center.ToGodot();
         switch (r.Applied)
         {
@@ -425,7 +566,14 @@ public partial class Effects : Node3D
             Explosion(_delayed[i].Pos, _delayed[i].Size);
             _delayed.RemoveAt(i);
         }
-        if (Battlefield != null) foreach (var m in Battlefield.Mechs) DamageSmoke(m, dt);
+        if (Battlefield != null)
+            foreach (var m in Battlefield.Mechs)
+            {
+                DamageSmoke(m, dt);
+                WoundSmoke(m, dt);
+            }
+        UpdateDebris(dt);
+        _sparks.Update(dt);
         _dust.Update(dt);
         _fire.Update(dt);
         _smoke.Update(dt);

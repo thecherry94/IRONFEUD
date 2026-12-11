@@ -92,7 +92,8 @@ src/
   AI/               AiDebugDraw (overlay), AiPanel (inspector)
   Audio/            AudioDirector (pooled 3D one-shots, sample sets in assets/audio/<set>/ override synthesis), ServoVoice
   Game/             Main (modes/sessions), Battlefield (steps + renders BattleSim), Arena (renders ArenaMap),
-                    CameraRig (chase/cockpit/orbit/overview), PlayerMechController, Hud, Effects, GameInput
+                    CameraRig (chase/cockpit/orbit/overview), PlayerMechController, Hud, Effects (puffs, beams, debris, wound smoke),
+                    HitMarks (scar decals on hit parts), GameInput
   Mech/             (also) MechModelParts: attaches assets/mechs/<model>.glb parts to the rig joints, boxes as fallback
 art/                Blender side of the mech models, hidden from Godot (.gdignore): build.py, mechkit/ (rig, blockout, prims,
                     finish, validate, review, export), chassis/<name>.py, rigdata/ (generated), tests/, out/ (git-ignored)
