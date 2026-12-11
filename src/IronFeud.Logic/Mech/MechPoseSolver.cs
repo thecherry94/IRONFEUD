@@ -111,7 +111,9 @@ public static class MechPoseSolver
 
         // Cover plates ride on the shoulders (left as defined, right mirrored) and belong to that arm.
         int plates = t.ShoulderCover.Length;
-        if (pose.HitBoxes.Length != 2 * plates) pose.HitBoxes = new HitBox[2 * plates];
+        int bodyBoxes = 0;
+        foreach (var b in t.BodyBoxes) bodyBoxes += b.Joint != BodyJoint.Torso && b.Side == 0 ? 2 : 1;
+        if (pose.HitBoxes.Length != 2 * plates + bodyBoxes) pose.HitBoxes = new HitBox[2 * plates + bodyBoxes];
         for (int i = 0; i < 2; i++)
         {
             float side = i == 0 ? 1f : -1f;
@@ -181,6 +183,32 @@ public static class MechPoseSolver
             // One sphere per leg around the middle of hip, knee and ankle (leg 0 = left).
             var section = i == 0 ? MechSection.LegLeft : MechSection.LegRight;
             pose.HitVolumes[(int)section] = Sphere(section, (lp.HipWorld + lp.KneeWorld + lp.AnkleWorld) / 3f, LegRadius * t.LegsHitRadius);
+        }
+
+        // Boxes fitted to the model's blocks, each on the joint its block follows.
+        int next = 2 * plates;
+        foreach (var b in t.BodyBoxes)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                bool left = i == 0;
+                if (b.Joint == BodyJoint.Torso ? !left : b.Side != 0 && (b.Side < 0) != left) continue;
+                // A box given for both sides is defined on the left and mirrored; a one-sided box is as defined.
+                Vector3 local = b.Side == 0 && !left && b.Joint != BodyJoint.Torso ? new Vector3(-b.Center.X, b.Center.Y, b.Center.Z) : b.Center;
+                var lp = pose.Legs[i];
+                Quaternion hip = pose.PelvisRotation * lp.Hip, knee = hip * lp.Knee;
+                var (at, rot, section) = b.Joint switch
+                {
+                    BodyJoint.Torso => (torsoPos, torsoRot, b.Section),
+                    BodyJoint.Shoulder => (torsoPos + Vector3.Transform(new Vector3((left ? -1f : 1f) * t.ShoulderOffset.X, t.ShoulderOffset.Y, t.ShoulderOffset.Z), torsoRot),
+                        torsoRot * pose.Shoulders[i], left ? MechSection.ArmLeft : MechSection.ArmRight),
+                    BodyJoint.Elbow => (pose.ElbowWorldPositions[i], pose.ElbowWorldRotations[i], left ? MechSection.ArmLeft : MechSection.ArmRight),
+                    BodyJoint.Hip => (lp.HipWorld, hip, left ? MechSection.LegLeft : MechSection.LegRight),
+                    BodyJoint.Knee => (lp.KneeWorld, knee, left ? MechSection.LegLeft : MechSection.LegRight),
+                    _ => (lp.AnkleWorld, knee * lp.Hock * lp.Ankle, left ? MechSection.LegLeft : MechSection.LegRight),
+                };
+                pose.HitBoxes[next++] = new HitBox { Section = section, Center = at + Vector3.Transform(local, rot), Rotation = rot, HalfExtents = 0.5f * b.Size };
+            }
         }
     }
 

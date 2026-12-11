@@ -40,6 +40,24 @@ public enum LegLayout
     Digitigrade,
 }
 
+/// <summary>The rig joints a hit box can ride (see <see cref="BodyBox"/>).</summary>
+public enum BodyJoint { Torso, Shoulder, Elbow, Hip, Knee, Ankle }
+
+/// <summary>
+/// A hit box fitted to a block of the mech's model, in the frame of the joint that block follows (see
+/// <see cref="MechChassis.BodyBoxes"/>). On a paired joint, <see cref="Side"/> 0 puts it on both sides (as defined on
+/// the left, mirrored in x on the right), -1 on the left only, +1 on the right only. It belongs to that side's arm or
+/// leg; a torso box names its <see cref="Section"/>.
+/// </summary>
+public struct BodyBox
+{
+    public BodyJoint Joint;
+    public int Side;
+    public Damage.MechSection Section;
+    public Vector3 Center;
+    public Vector3 Size;
+}
+
 /// <summary>A cover plate as a box in a shoulder's frame (see <see cref="MechChassis.ShoulderCover"/>).</summary>
 public struct ShoulderPlate
 {
@@ -196,6 +214,12 @@ public sealed class MechChassis
     /// head and upper torso from the side; the rig draws exactly these boxes. A mech that twists a shoulder toward the
     /// fire takes it on the arm (and risks that arm's weapon) instead of the torso.
     /// </summary>
+    /// <summary>
+    /// Hit boxes fitted to the modelled body, on top of the section spheres: a shot at a visible thigh, shin, foot,
+    /// upper arm or shoulder housing must land. Empty until a chassis has its model.
+    /// </summary>
+    public BodyBox[] BodyBoxes = System.Array.Empty<BodyBox>();
+
     public ShoulderPlate[] ShoulderCover =
     {
         new() { Center = new Vector3(-0.35f, 0.3f, 0f), Size = new Vector3(1.25f, 1.0f, 1.8f) },  // pauldron
@@ -644,14 +668,26 @@ public sealed class MechChassis
         ChestMountRight = new Vector3(1.39f, 0.81f, -1.64f),
         TorsoHitOffset = new Vector3(0f, 1.1f, 0f),
         TorsoHitRadius = 2.6f,
-        ArmHitOffset = new Vector3(0f, 0.1f, -1.5f),
-        ArmHitRadius = 1.55f,
-        LegsHitRadius = 2.1f,
+        // The limbs' spheres shrink to a core inside the model (the forearm, the knee): the boxes below carry the shape.
+        ArmHitOffset = new Vector3(0f, 0.1f, -1.45f),
+        ArmHitRadius = 0.95f,
+        LegsHitRadius = 1.5f,
         CockpitHitOffset = new Vector3(0f, 0f, -0.55f),
         CockpitHitRadius = 0.1f,
-        ShoulderCover = new[]
+        // The shoulder housings are part of the torso now (fixed over the arm's ball joint), and the limbs are boxes
+        // fitted to the model's blocks (measured from assets/mechs/harrow.glb, at reference size).
+        ShoulderCover = System.Array.Empty<ShoulderPlate>(),
+        BodyBoxes = new[]
         {
-            new ShoulderPlate { Center = new Vector3(0.1f, 0.85f, -0.1f), Size = new Vector3(1.3f, 1.5f, 2.0f) }, // hump
+            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoLeft, Center = new Vector3(-3.00f, 2.93f, 0.33f), Size = new Vector3(1.66f, 1.13f, 2.01f) },
+            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoRight, Center = new Vector3(3.13f, 3.17f, 0.78f), Size = new Vector3(2.40f, 1.69f, 2.63f) },
+            new BodyBox { Joint = BodyJoint.Shoulder, Side = -1, Center = new Vector3(-0.35f, -1.12f, 0f), Size = new Vector3(0.96f, 1.20f, 1.04f) },
+            new BodyBox { Joint = BodyJoint.Shoulder, Side = 1, Center = new Vector3(0.43f, -1.20f, 0f), Size = new Vector3(1.00f, 1.12f, 1.08f) },
+            new BodyBox { Joint = BodyJoint.Elbow, Side = -1, Center = new Vector3(-0.39f, 0.09f, -1.44f), Size = new Vector3(1.27f, 1.44f, 2.42f) },
+            new BodyBox { Joint = BodyJoint.Elbow, Side = 1, Center = new Vector3(0.43f, 0.86f, -1.54f), Size = new Vector3(1.44f, 2.58f, 2.55f) }, // forearm and gun cradle
+            new BodyBox { Joint = BodyJoint.Hip, Center = new Vector3(0f, -1.20f, -0.07f), Size = new Vector3(1.68f, 2.01f, 1.73f) },
+            new BodyBox { Joint = BodyJoint.Knee, Center = new Vector3(0f, -0.70f, -0.10f), Size = new Vector3(1.66f, 2.57f, 1.72f) },
+            new BodyBox { Joint = BodyJoint.Ankle, Center = new Vector3(0f, -0.47f, -0.32f), Size = new Vector3(2.14f, 0.60f, 3.29f) },
         },
         CollapseDrop = 2.2f,
     };
@@ -854,6 +890,9 @@ public sealed class MechChassis
         var cover = new ShoulderPlate[ShoulderCover.Length];
         for (int i = 0; i < cover.Length; i++) cover[i] = new ShoulderPlate { Center = ShoulderCover[i].Center * s, Size = ShoulderCover[i].Size * s };
         ShoulderCover = cover;
+        var boxes = new BodyBox[BodyBoxes.Length];
+        for (int i = 0; i < boxes.Length; i++) boxes[i] = BodyBoxes[i] with { Center = BodyBoxes[i].Center * s, Size = BodyBoxes[i].Size * s };
+        BodyBoxes = boxes;
         CollapseDrop *= s;
         return this;
     }

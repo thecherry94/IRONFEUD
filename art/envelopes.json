@@ -1,8 +1,8 @@
 {
- "_about": "Class envelopes for the standing model, [min, max]: metres, legs_share = hip joint height / total height. A proposal from the design survey (docs/research/mech-genre/notes/mech_design_survey.md), shown to Philipp at gate 1 of each class's first chassis. Width grows faster than height: an assault is about as tall as a heavy and half again as wide. hit_fit thresholds are set when the first chassis passes gate 2.",
+ "_about": "Class envelopes for the standing model, [min, max]: metres, legs_share = hip joint height / total height. A proposal from the design survey (docs/research/mech-genre/notes/mech_design_survey.md), shown to Philipp at gate 1 of each class's first chassis. Width grows faster than height: an assault is about as tall as a heavy and half again as wide. hit_fit: the hit volumes must cover at least this share of the standing silhouette (front and side) and at most this share of them may lie outside it; set from Harrow (2026-12-12: front 83 % / 10 %, side 80 % / 18 %).",
  "Light":   { "height": [6.0, 8.0],   "width": [3.5, 5.5],   "depth": [2.5, 5.0], "stance": [1.8, 2.8], "legs_share": [0.54, 0.62] },
  "Medium":  { "height": [9.0, 10.8],  "width": [6.0, 8.0],   "depth": [3.5, 5.5], "stance": [2.8, 3.8], "legs_share": [0.48, 0.54] },
  "Heavy":   { "height": [10.5, 12.0], "width": [8.5, 10.5],  "depth": [4.5, 6.5], "stance": [3.6, 4.6], "legs_share": [0.44, 0.51] },
  "Assault": { "height": [11.5, 13.5], "width": [11.5, 14.5], "depth": [5.5, 8.0], "stance": [4.6, 6.0], "legs_share": [0.40, 0.46] },
- "hit_fit": null
+ "hit_fit": { "covered": 0.75, "spill": 0.22 }
 }
