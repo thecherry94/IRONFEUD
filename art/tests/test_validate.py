@@ -147,6 +147,30 @@ class Validate(unittest.TestCase):
         bpy.context.view_layer.update()
         self.assertEqual(validate.penetration(a, b), 0.0)
 
+    def test_coplanar_faces_that_would_z_fight(self):
+        # Philipp saw the cannon's muzzle flicker: the barrel's end cap lay in the plane of the brake's front face.
+        a = prims.chamfer_box((1, 1, 1), 0.0, "a")
+        b = prims.chamfer_box((0.5, 0.5, 0.5), 0.0, "b")
+        b.location = (0, 0, 0.25)  # both tops at z = 0.5
+        import bpy
+        bpy.context.view_layer.update()
+        self.assertTrue(validate.z_fighting([a, b]))
+        b.location = (0, 0, 0.26)  # 1 cm proud: no fight
+        bpy.context.view_layer.update()
+        self.assertFalse(validate.z_fighting([a, b]))
+        b.location = (0, 0, -0.75)  # back to back (b's top against a's bottom): hidden, no fight
+        bpy.context.view_layer.update()
+        self.assertFalse(validate.z_fighting([a, b]))
+
+    def test_z_fighting_fails_the_build(self):
+        centre = self.part("Torso__Torso__centre")
+        lo = min((Vector(c) for c in centre.bound_box), key=lambda c: c.y)
+        hi = max((Vector(c) for c in centre.bound_box), key=lambda c: c.y)
+        patch = prims.chamfer_box((0.6, 0.2, 0.6), 0.0, "patch")
+        patch.location = (0.0, hi.y - 0.1, (lo.z + hi.z) / 2)  # its front face in the plane of the chest's front face
+        self.rig.part("Torso", "Torso", "patch", patch, space="local")
+        self.assertIn("z_fight", checks(validate.run(self.rig)))
+
     def test_floating_group_of_parts(self):
         # Philipp spotted a torso hanging 25 cm above its twist ring in the first blockout. Every part must touch the
         # rest of the machine while it stands.

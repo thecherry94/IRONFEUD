@@ -50,10 +50,14 @@ def _projectile(s):
     parts = [_block((width, 1.3, c * 3.0), (0, 0.05, 0), "breech", min(0.1, c * 0.6))]
     for b in range(n):
         x = (b - (n - 1) / 2) * gap
-        parts.append(_tube(c, 0.5, length - 0.02, f"barrel_{b}"))
+        # The barrel ends inside its muzzle device, never flush with its front face (coplanar faces flicker).
+        parts.append(_tube(c, 0.5, length - 0.2, f"barrel_{b}"))
         parts[-1].data.transform(Matrix.Translation((x, 0, 0)))
-        if c >= 0.2:  # a muzzle brake on the big guns
-            parts.append(_block((c * 2.7, 0.5, c * 2.3), (x, length - 0.27, 0), f"brake_{b}", c * 0.3, paint="metal"))
+        if c >= 0.2:  # a muzzle brake on the big guns, bored out
+            brake = _block((c * 2.7, 0.5, c * 2.3), (x, length - 0.25, 0), f"brake_{b}", c * 0.3, paint="metal")
+            bore = _tube(c * 0.72, length - 0.18, length + 0.2, "bore", segments=12)
+            bore.data.transform(Matrix.Translation((x, 0, 0)))
+            parts.append(finish.cut(brake, bore))
         else:
             parts.append(_tube(c * 1.35, length - 0.3, length, f"flash_hider_{b}", segments=8))
             parts[-1].data.transform(Matrix.Translation((x, 0, 0)))

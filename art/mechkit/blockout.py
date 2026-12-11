@@ -101,7 +101,7 @@ def build_blocks(rig):
 
     # A neck block from the chest to wherever this body carries its cockpit, so the cockpit never floats.
     lo = Vector((min(-0.3 * s, head.x - 0.3 * s), min(0.0, head.y - 0.2 * s), min(0.5 * s, head.z - 0.3 * s)))
-    hi = Vector((max(0.3 * s, head.x + 0.3 * s), max(0.3 * s, head.y), max(top, head.z)))
+    hi = Vector((max(0.3 * s, head.x + 0.3 * s), max(0.3 * s, head.y), max(top - 0.05 * s, head.z)))  # never flush with the chest top
     rig.part("Torso", "Torso", "neck", box("neck", lo, hi), space="local")
     rig.allow_clip.add(frozenset(("Head__Cockpit__cockpit", "Torso__Torso__neck")))
     # The cockpit block is sunk into the centre torso and nods with the aim: by design.

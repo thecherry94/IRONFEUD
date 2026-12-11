@@ -33,6 +33,13 @@ class WeaponModels(unittest.TestCase):
             self.assertLessEqual(hi.y, spec["length"] + 0.25, wid)
             self.assertLess(lo.y, -0.3, f"{wid}: a model reaches back into the hull behind its mount")
 
+    def test_no_weapon_has_faces_that_z_fight(self):
+        from mechkit import validate
+        for wid in weapons.specs():
+            rigmod.reset_scene()
+            parts, _ = weapons.build(wid)
+            self.assertEqual(validate.z_fighting(parts), [], wid)
+
     def test_weapons_are_told_apart_by_shape(self):
         sizes = {}
         for wid in ("heavy_cannon", "cannon", "machine_gun", "heavy_laser", "laser", "arc_missiles"):

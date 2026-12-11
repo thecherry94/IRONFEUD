@@ -33,36 +33,45 @@ def build(rig):
     for sx, section in ((-1, "TorsoLeft"), (1, "TorsoRight")):
         plated(rig, "Torso", section, "side",
                P([(-1.35, 0.35), (1.15, 0.35), (1.6, 1.3), (1.45, 2.7), (0.5, 3.3), (-1.2, 3.3), (-1.6, 2.3)], 1.6, "side", chamfer=0.14),
-               at=(sx * 2.05, 0, 0), cuts=[("z", 1.3), ("y", -0.2)])
+               at=(sx * 2.17, 0, 0), cuts=[("z", 1.3), ("y", -0.2)])
     # The waist: the torso's underside steps down onto the twist ring instead of ending in a flat plate above it.
     put(rig, "Torso", "Torso", "waist", prims.tapered_box((1.9, 2.4), (3.4, 3.1), 0.45, "waist", chamfer=0.1), at=(0, -0.05, -0.4),
         paint="metal")
     put(rig, "Head", "Cockpit", "canopy", P([(-0.5, -0.35), (0.6, -0.3), (0.35, 0.35), (-0.5, 0.5)], 1.3, "canopy", chamfer=0.06), paint="glass")
 
-    # Shoulders: a faceted ball housing centred on each shoulder joint. Being round about the joint, it can turn with
-    # the arm (aim, arm yaw, the springs) without cutting deeper into the torso side it is socketed in.
+    # Shoulders. The big angular housings are part of the torso and do not move: the arm hangs from a plain ball joint
+    # under the housing (the ball's top is socketed into it), so aim, arm yaw and the springs turn only the ball and the arm. (A housing
+    # that rode the arm swept into the torso side; a faceted ball that could turn looked like a medicine ball.)
+    # Each housing's underside rises toward the back, so the upper arm can swing back under it when the arm aims down.
+    # The gun-side housing is the signature: large, in the pattern colour, its front raked back so the gun can rise.
     # Left: an ordinary arm with a fist. Right: the gun arm. Each side is its own design, so nothing is mirrored.
-    plated(rig, "ShoulderL", "ArmLeft", "shoulder", prims.chamfer_box((1.9, 1.9, 1.9), 0.55, "shoulder"), at=(-0.3, 0, 0), gap=0.06)
-    plated(rig, "ShoulderL", "ArmLeft", "upper_arm", prims.tapered_box((1.1, 1.25), (1.0, 1.15), 1.05, "upper", chamfer=0.1), at=(-0.45, 0, -1.75))
+    sh = rig.child_offset("Torso", "ShoulderL")
+    plated(rig, "Torso", "TorsoLeft", "pauldron",
+           P([(-0.6, 0.05), (0.75, 0.05), (0.6, 0.55), (0.1, 1.15), (-1.0, 1.2), (-1.5, 0.7), (-1.4, 0.35)], 1.75, "pauldron", chamfer=0.13),
+           at=(sh.x - 0.1, sh.y, sh.z), cuts=[("y", -0.4)])
+    put(rig, "ShoulderL", "ArmLeft", "shoulder_ball", prims.ball(0.7, "shoulder"))
+    plated(rig, "ShoulderL", "ArmLeft", "upper_arm", prims.tapered_box((1.0, 1.1), (0.4, 0.4), 1.22, "upper", chamfer=0.06), at=(-0.4, 0, -1.9))
     put(rig, "ElbowL", "ArmLeft", "elbow_drum", prims.drum(0.55, 1.35, 12, "elbow"), at=(-0.45, 0, 0))
     plated(rig, "ElbowL", "ArmLeft", "forearm",
            P([(0.35, -0.65), (1.9, -0.6), (2.0, 0.3), (1.6, 0.85), (0.35, 0.85)], 1.3, "forearm", chamfer=0.12), at=(-0.45, 0, 0),
            cuts=[("y", 1.1)])
     put(rig, "ElbowL", "ArmLeft", "fist", prims.chamfer_box((1.2, 1.1, 1.2), 0.18, "fist"), at=(-0.45, 2.5, -0.05), paint="metal")
 
-    plated(rig, "ShoulderR", "ArmRight", "shoulder", prims.chamfer_box((2.5, 2.5, 2.5), 0.85, "shoulder"), at=(0.6, 0, 0.1),
-           paint="pattern", gap=0.06)
-    plated(rig, "ShoulderR", "ArmRight", "upper_arm", prims.tapered_box((1.25, 1.5), (1.2, 1.4), 0.75, "upper", chamfer=0.1), at=(0.55, 0, -1.75))
+    plated(rig, "Torso", "TorsoRight", "gun_pauldron",
+           P([(-0.8, 0.0), (0.6, 0.0), (0.3, 0.85), (-0.3, 1.7), (-1.6, 1.8), (-2.4, 1.05), (-2.2, 0.5)], 2.6, "pauldron", chamfer=0.16),
+           at=(-sh.x + 0.25, sh.y, sh.z), paint="pattern", cuts=[("x", 0.0), ("y", -1.0)])
+    put(rig, "ShoulderR", "ArmRight", "shoulder_ball", prims.ball(0.85, "shoulder"))
+    plated(rig, "ShoulderR", "ArmRight", "upper_arm", prims.tapered_box((1.05, 1.15), (0.44, 0.44), 1.13, "upper", chamfer=0.06), at=(0.5, 0, -1.95))
     put(rig, "ElbowR", "ArmRight", "elbow_drum", prims.drum(0.62, 1.5, 12, "elbow"), at=(0.5, 0, 0))
-    # The gun cradle rises from the elbow in front of the shoulder ball and carries the gun housing high.
+    # The gun cradle rises from the elbow in front of the shoulder and carries the gun housing high.
     put(rig, "ElbowR", "ArmRight", "cradle", P([(0.3, -0.5), (1.5, -0.4), (2.3, 0.9), (2.3, 1.2), (1.2, 1.2), (0.3, 0.4)], 1.2, "cradle", chamfer=0.1),
         at=(0.5, 0, 0), paint="metal")
     plated(rig, "ElbowR", "ArmRight", "forearm",
-           P([(1.15, 1.1), (3.0, 1.1), (3.2, 1.75), (2.8, 2.55), (1.15, 2.55)], 1.5, "forearm", chamfer=0.14), at=(0.5, 0, 0),
+           P([(1.4, 1.1), (3.0, 1.1), (3.2, 1.75), (2.8, 2.4), (1.4, 2.4)], 1.5, "forearm", chamfer=0.14), at=(0.5, 0, 0),
            cuts=[("y", 2.1)])
-    for n in ("shoulder", "upper_arm", "forearm"):
+    for n in ("upper_arm", "forearm"):
         rig.asymmetric.update({n + "_core", "plate_" + n})
-    rig.asymmetric.update({"fist", "cradle", "elbow_drum"})
+    rig.asymmetric.update({"fist", "cradle", "elbow_drum", "shoulder_ball"})
 
     # The loadout's weapon models on their mounts (MechChassis.HarrowBody), for review and validation only: the game
     # attaches the same models itself (assets/weapons).

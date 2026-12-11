@@ -1,6 +1,6 @@
 """Hard checks on a built chassis. Everything measurable is asserted here; a failure fails the build.
 
-Checks: name, identity, joint_has_parts, mount_anchor, degenerate, loose, normals, symmetry, triangles, connected, clip,
+Checks: name, identity, joint_has_parts, mount_anchor, degenerate, loose, normals, symmetry, triangles, z_fight, connected, clip,
 envelope (when an envelope is given), hit_fit (when thresholds are given).
 """
 import re
@@ -174,6 +174,35 @@ def floating(rig, gap=0.03):
         groups.setdefault(find(p.name), []).append(p.name)
     ordered = sorted(groups.values(), key=len, reverse=True)
     return ordered[1:]
+
+
+def z_fighting(parts, tolerance=0.003):
+    """Pairs of parts with faces lying in the same plane, facing the same way, one over the other: the renderer cannot
+    decide which is in front and the surface flickers. Returns [(name, name)]. Faces back to back are hidden and fine."""
+    trees = _trees(parts)
+    faces = {}
+    for p in parts:
+        bm = _bm(p, world=True)
+        faces[p.name] = [(f.calc_center_median(), f.normal.copy()) for f in bm.faces if f.calc_area() > 2e-3]
+        bm.free()
+    found = []
+    for i, a in enumerate(parts):
+        for b in parts[i + 1:]:
+            if _boxes_apart(trees[a.name][1], trees[b.name][1]):
+                continue
+            hit = False
+            for x, y in ((a, b), (b, a)):
+                tree = trees[y.name][0]
+                for centre, normal in faces[x.name]:
+                    loc, other, _, dist = tree.find_nearest(centre, tolerance)
+                    if loc is not None and other.dot(normal) > 0.995:
+                        hit = True
+                        break
+                if hit:
+                    break
+            if hit:
+                found.append((a.name, b.name))
+    return found
 
 
 def clipping(rig):
@@ -356,6 +385,8 @@ def run(rig, envelope=None, budget=80000, hit_thresholds=None):
             add("symmetry", f"'{obj.name}' and '{twin.name}' are not mirror images")
 
     if not fails:  # the geometric checks below assume well-formed parts
+        for x, y in z_fighting([p for p in rig.parts if not p.name.endswith("__wreck")]):
+            add("z_fight", f"{x} and {y} have faces in the same plane: they will flicker")
         for group in floating(rig):
             add("connected", f"{', '.join(sorted(group)[:4])}{' ...' if len(group) > 4 else ''} ({len(group)} parts) touch nothing else")
         for pose, pair, deeper in clipping(rig):

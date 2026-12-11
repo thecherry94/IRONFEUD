@@ -636,12 +636,12 @@ public sealed class MechChassis
         ArmKick = 0.8f,
 
         RightArmMount = new Vector3(0.43f, 1.65f, -1.74f), // the cannon rides high on the gun arm, outboard of the elbow
-        LeftArmMount = new Vector3(-0.39f, 1.09f, -1.83f), // the laser rides on top of the forearm, outboard
+        LeftArmMount = new Vector3(-0.39f, 1.13f, -1.83f), // the laser rides on top of the forearm, outboard
         TorsoMount = new Vector3(-1.45f, 3.95f, -0.25f), // the rack high on the left of the back, balancing the gun
         PointDefenseMount = new Vector3(0f, 2.2f, 0.9f),
 
-        ChestMountLeft = new Vector3(-1.39f, 0.78f, -1.61f),
-        ChestMountRight = new Vector3(1.39f, 0.78f, -1.61f),
+        ChestMountLeft = new Vector3(-1.39f, 0.81f, -1.64f),
+        ChestMountRight = new Vector3(1.39f, 0.81f, -1.64f),
         TorsoHitOffset = new Vector3(0f, 1.1f, 0f),
         TorsoHitRadius = 2.6f,
         ArmHitOffset = new Vector3(0f, 0.1f, -1.5f),
