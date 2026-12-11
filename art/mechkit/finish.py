@@ -47,7 +47,7 @@ def cut(obj, cutter):
     return obj
 
 
-def finish(obj, bevel=0.015, wear_inset=0.0):
+def finish(obj, bevel=0.015, wear_inset=0.0, bevel_segments=2):
     """Micro-bevel on sharp edges, cleanup, triangulate, face-weighted normals. Run once per part.
 
     wear_inset > 0 insets every face big enough by that width, which gives the paint masks (masks.bake) vertices
@@ -60,7 +60,7 @@ def finish(obj, bevel=0.015, wear_inset=0.0):
     if bevel > 0:
         edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > SHARP]
         if edges:
-            bmesh.ops.bevel(bm, geom=edges, offset=bevel, offset_type="OFFSET", segments=2, profile=0.7, affect="EDGES",
+            bmesh.ops.bevel(bm, geom=edges, offset=bevel, offset_type="OFFSET", segments=bevel_segments, profile=0.7, affect="EDGES",
                             clamp_overlap=True)
         _clean(bm)
     if wear_inset > 0:

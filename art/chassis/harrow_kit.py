@@ -79,15 +79,15 @@ def plantigrade_legs(rig, thigh=(1.9, 2.0), knee=(1.5, 1.6), shin_top=(1.4, 1.5)
     foot = rig.data["foot"]
     toe, heel, h = foot["toe"], foot["heel"], foot["ankleHeight"]
 
-    both(rig, "HipL", "LegLeft", "hip_drum", lambda: prims.drum(hip_radius, thigh[0] + 0.5, 16, "hip"))
+    both(rig, "HipL", "LegLeft", "hip_drum", lambda: prims.drum(hip_radius, thigh[0] + 0.5, 12, "hip"))
     plated(rig, "HipL", "LegLeft", "thigh", prims.tapered_box(knee, thigh, l1 - 0.2, "thigh", top_offset=(0, 0.1), chamfer=0.14),
            at=(0, 0, -l1 + 0.1), cuts=[("z", (l1 - 0.2) * 0.55)], mirror=True)
-    both(rig, "KneeL", "LegLeft", "knee_drum", lambda: prims.drum(0.72, knee[0] + 0.35, 14, "knee"))
+    both(rig, "KneeL", "LegLeft", "knee_drum", lambda: prims.drum(0.72, knee[0] + 0.35, 12, "knee"))
     both(rig, "KneeL", "LegLeft", "knee_cap",
          lambda: prims.profile_x([(0.3, -0.9), (1.0, -0.6), (1.15, 0.3), (0.7, 0.9), (0.2, 0.7)], knee[0] * 0.8, "cap", chamfer=0.07), paint="pattern")
     plated(rig, "KneeL", "LegLeft", "shin", prims.tapered_box(shin_bottom, shin_top, l2 - 0.5, "shin", top_offset=(0, 0.1), chamfer=0.14),
            at=(0, 0, -l2 + 0.25), cuts=[("z", (l2 - 0.5) * 0.4)], mirror=True)
-    both(rig, "AnkleL", "LegLeft", "ankle_drum", lambda: prims.drum(0.6, shin_bottom[0] * 0.75, 14, "ankle"))
+    both(rig, "AnkleL", "LegLeft", "ankle_drum", lambda: prims.drum(0.6, shin_bottom[0] * 0.75, 10, "ankle"))
     plated(rig, "AnkleL", "LegLeft", "foot",
            prims.profile_x([(-heel, -h), (toe, -h), (toe, -h + 0.38), (toe - 0.75, -h + 0.9), (0.9, 0.12), (-0.8, 0.12),
                             (-heel, -h + 0.55)], foot_width, "foot", chamfer=0.09), cuts=[("y", 0.6)], mirror=True)

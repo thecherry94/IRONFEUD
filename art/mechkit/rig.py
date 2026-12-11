@@ -53,6 +53,8 @@ class Rig:
         self.joints = {}
         self.mounts = []
         self.parts = []
+        # Other empties to export: piston anchors, decal anchors.
+        self.extras = []
         # Pairs of part names (frozensets) that are allowed to intersect: a drum inside its socket.
         self.allow_clip = set()
         # Part names that exist on the left only, by design (the symmetry check skips them).

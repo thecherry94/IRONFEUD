@@ -54,7 +54,8 @@ def main(argv):
         # A part may ask for a plain finish (inner bodies under armour plates: no bevel, no wear inset).
         plain = part.get("finish") == "plain"
         finish.finish(part, bevel=0.0 if plain else getattr(module, "BEVEL", 0.015),
-                      wear_inset=0.0 if plain else getattr(module, "WEAR_INSET", 0.05))
+                      wear_inset=0.0 if plain else getattr(module, "WEAR_INSET", 0.05),
+                      bevel_segments=getattr(module, "BEVEL_SEGMENTS", 2))
         masks.bake(part)
     print(f"BUILD {tag}: {len(rig.parts)} parts in {time.time() - t0:.1f} s")
 

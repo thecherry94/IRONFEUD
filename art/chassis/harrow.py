@@ -10,13 +10,14 @@ live in MechChassis.HarrowBody.
 """
 from mathutils import Vector
 
-from mechkit import prims
+from mechkit import greebles, masks, prims
 
 from chassis import harrow_kit as kit
 
 MODEL = "Harrow"
 ENVELOPE = True
-BEVEL = 0.012
+BEVEL = 0.014
+BEVEL_SEGMENTS = 1  # a single 45 degree bevel per edge: 71 parts must fit 80,000 triangles
 
 
 def build(rig):
@@ -66,8 +67,60 @@ def build(rig):
     kit.chest_guns(rig, tuple(rig.mounts[3].location), tuple(rig.mounts[4].location))
     rig.asymmetric.update({"wpn_rack", "wpn_rack_mount", "wpn_chest_laser", "wpn_chest_mg_a", "wpn_chest_mg_b"})
 
+    detail(rig)
+
     # Designed overlaps that grow as the joints move: the canopy is sunk into the chest and nods with the aim; a knee
     # cap rides the shin and slides over the end of the thigh.
     kit.allow(rig, "canopy", "centre")
     kit.allow(rig, "canopy", "side")
     kit.allow(rig, "knee_cap", "thigh")
+
+
+def detail(rig):
+    """Machinery and scale cues: rams at the leg joints, vents on the back, lamps, an antenna, rails, bolts, the
+    canopy frame, and the stumps that show once an arm is shot off."""
+    import math
+    put = kit.put
+    back = (0, 0, math.pi)
+    shoulder = rig.child_offset("Torso", "ShoulderL")
+
+    # Leg rams: behind the thigh from the hip to the knee joint, and up the calf.
+    l1 = rig.child_offset("HipL", "KneeL").length
+    l2 = rig.child_offset("KneeL", "AnkleL").length
+    for side in ("L", "R"):
+        greebles.piston(rig, f"thigh_{side.lower()}", "Hip" + side, (0, -0.95, -0.5), "Knee" + side, (0, -0.75, -0.55), 0.16, 0.09)
+        greebles.piston(rig, f"calf_{side.lower()}", "Knee" + side, (0, -0.9, -0.9), "Ankle" + side, (0, -1.0, 0.1), 0.13, 0.075)
+
+    # Vents: two on the back of the centre torso, one on the back of each side torso.
+    for sx in (-0.62, 0.62):
+        put(rig, "Torso", "Torso", f"vent_{'l' if sx < 0 else 'r'}", greebles.vent(0.95, 1.0, slats=6, depth=0.18), at=(sx, -1.74, 1.25), rot=back)
+    put(rig, "Torso", "TorsoLeft", "vent", greebles.vent(1.0, 0.7, slats=4, depth=0.18), at=(-1.95, -1.5, 1.05), rot=back)
+    put(rig, "Torso", "TorsoRight", "vent", greebles.vent(1.0, 0.7, slats=4, depth=0.18), at=(1.95, -1.5, 1.05), rot=back)
+
+    # The canopy frame: a brow and a sill around the glass.
+    head = rig.child_offset("Torso", "Head")
+    put(rig, "Head", "Cockpit", "brow", prims.chamfer_box((1.6, 0.9, 0.16), 0.04, "brow"), at=(0, 0.1, 0.5), rot=(-0.12, 0, 0), paint="metal")
+    put(rig, "Head", "Cockpit", "sill", prims.chamfer_box((1.6, 0.5, 0.14), 0.04, "sill"), at=(0, 0.35, -0.38), paint="metal")
+    kit.allow(rig, "brow", "centre")
+    kit.allow(rig, "brow", "side")
+    kit.allow(rig, "sill", "centre")
+    kit.allow(rig, "sill", "side")
+
+    # Lamps low on the right of the chest, an antenna behind the cockpit, a rail on each side torso.
+    for i, x in enumerate((0.75, 1.15)):
+        rim, lens = greebles.lamp(0.16)
+        put(rig, "Torso", "Torso", f"lamp_{i}_rim", rim, at=(x, 1.62, 0.45))
+        put(rig, "Torso", "Torso", f"lamp_{i}_lens", lens, at=(x, 1.62, 0.45))
+    put(rig, "Torso", "Torso", "antenna", greebles.antenna(2.2), at=(0.9, -1.0, 3.62))
+    # Rails on the lower front of the side torsos, clear of the arms' sweep.
+    put(rig, "Torso", "TorsoLeft", "rail", greebles.rail(1.0, standoff=0.2), at=(-2.05, 1.4, 0.85), rot=(0.4, 0, 0))
+    put(rig, "Torso", "TorsoRight", "rail", greebles.rail(1.0, standoff=0.2), at=(2.05, 1.4, 0.85), rot=(0.4, 0, 0))
+
+    # Stumps: what is left at the shoulder when an arm is gone (shown by the game once the arm section is destroyed).
+    for side, sx, section in (("l", -1, "ArmLeft"), ("r", 1, "ArmRight")):
+        stump = prims.drum(0.6, 0.7, 10, "stump")
+        masks.paint(stump, "metal")
+        stump["finish"] = "plain"
+        stump.location = (sx * (abs(shoulder.x) - 0.45), shoulder.y, shoulder.z)
+        rig.part("Torso", section, f"stump_{side}", stump, wreck=True, space="local")
+    rig.asymmetric.update({"lamp_0_rim", "lamp_0_lens", "lamp_1_rim", "lamp_1_lens", "antenna"})

@@ -1,0 +1,123 @@
+"""Small parts that give a big machine its scale: vents, bolts, lamps, antennas, rails, and the pistons at its joints.
+
+Each returns new mesh object(s) at the origin, already marked with their paint region; place them and register them
+with Rig.part like any other part (they must touch the hull: see validate's "connected" check). Flat things face +Y:
+x is their width, z their height, y their depth off the surface.
+"""
+import math
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+from . import masks
+from . import rig as rigmod
+
+
+def _box(bm, size, at=(0, 0, 0), rot=None):
+    made = bmesh.ops.create_cube(bm, size=1.0)["verts"]
+    m = Matrix.Translation(at) @ (rot or Matrix.Identity(4)) @ Matrix.Diagonal((size[0], size[1], size[2], 1.0))
+    bmesh.ops.transform(bm, verts=made, matrix=m)
+    return made
+
+
+def _cylinder(bm, radius, length, segments, at=(0, 0, 0), axis="y"):
+    made = bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=radius, radius2=radius, depth=length)["verts"]
+    rot = {"z": Matrix.Identity(4), "y": Matrix.Rotation(math.pi / 2, 4, "X"), "x": Matrix.Rotation(math.pi / 2, 4, "Y")}[axis]
+    bmesh.ops.transform(bm, verts=made, matrix=Matrix.Translation(at) @ rot)
+    return made
+
+
+def _object(name, bm, paint):
+    mesh = bpy.data.meshes.new(name)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    masks.paint(obj, paint)
+    obj["finish"] = "plain"  # too small for bevels and wear insets
+    return obj
+
+
+def vent(width, height, slats=5, depth=0.12, name="vent"):
+    """A louvred vent: a frame, a dark back and angled slats."""
+    bm = bmesh.new()
+    t = min(0.07, width / 8, height / 6)
+    _box(bm, (width, depth * 0.3, height), (0, -depth * 0.35, 0))                 # back
+    for sx in (-1, 1):
+        _box(bm, (t, depth, height), (sx * (width - t) / 2, 0, 0))                # side bars
+    for sz in (-1, 1):
+        _box(bm, (width, depth, t), (0, 0, sz * (height - t) / 2))                # top and bottom bars
+    tilt = Matrix.Rotation(math.radians(35), 4, "X")
+    span = height - 2 * t
+    for i in range(slats):
+        z = -span / 2 + span * (i + 0.5) / slats
+        _box(bm, (width - 2 * t, depth * 0.7, span / slats * 0.35), (0, depth * 0.1, z), tilt)
+    obj = _object(name, bm, "metal")
+    # Fit the declared size exactly (tilted slats would otherwise poke past the frame).
+    cs = [v.co for v in obj.data.vertices]
+    for v in obj.data.vertices:
+        v.co.y = max(-depth / 2, min(depth / 2, v.co.y))
+    return obj
+
+
+def bolt_row(count, spacing, radius=0.04, name="bolts"):
+    """A row of bolt heads along X."""
+    bm = bmesh.new()
+    for i in range(count):
+        _cylinder(bm, radius, radius * 0.8, 6, at=((i - (count - 1) / 2) * spacing, 0, 0))
+    return _object(name, bm, "metal")
+
+
+def lamp(radius, name="lamp"):
+    """A lamp: a metal rim and a glass lens. Returns (rim, lens)."""
+    bm = bmesh.new()
+    _cylinder(bm, radius, radius * 0.6, 12)
+    rim = _object(name + "_rim", bm, "metal")
+    bm = bmesh.new()
+    _cylinder(bm, radius * 0.75, radius * 0.3, 12, at=(0, radius * 0.25, 0))
+    lens = _object(name + "_lens", bm, "glass")
+    return rim, lens
+
+
+def antenna(height, name="antenna"):
+    """A whip antenna on a short base, standing along +Z from the origin."""
+    bm = bmesh.new()
+    _cylinder(bm, 0.07, 0.25, 8, at=(0, 0, 0.125), axis="z")
+    _cylinder(bm, 0.02, height - 0.25, 5, at=(0, 0, 0.25 + (height - 0.25) / 2), axis="z")
+    return _object(name, bm, "metal")
+
+
+def rail(length, standoff=0.12, name="rail"):
+    """A grab rail along X, standing `standoff` off the surface on two posts (crew scale: it makes the hull big)."""
+    bm = bmesh.new()
+    r = 0.03
+    _cylinder(bm, r, length, 6, at=(0, standoff - r, 0), axis="x")
+    for sx in (-1, 1):
+        _cylinder(bm, r, standoff, 6, at=(sx * (length / 2 - 0.08), (standoff - r) / 2, 0), axis="y")
+    return _object(name, bm, "metal")
+
+
+def piston(rig, name, joint_a, at_a, joint_b, at_b, outer_radius=0.14, rod_radius=0.08):
+    """A hydraulic ram between two joints. It has no mesh here: the two anchors are exported and the game stretches a
+    cylinder and a rod between them every frame (MechRig.AddPiston), so the ram follows the motion. Positions are in
+    each joint's frame."""
+    ends = []
+    for end, joint, at in (("A", joint_a, at_a), ("B", joint_b, at_b)):
+        e = bpy.data.objects.new(f"Piston__{name}__{end}", None)
+        e.empty_display_type = "SPHERE"
+        e.empty_display_size = outer_radius
+        bpy.context.scene.collection.objects.link(e)
+        e.parent = rig.joints[joint]
+        e.matrix_parent_inverse = rigmod.IDENTITY
+        e.location = at
+        ends.append(e)
+    bpy.context.view_layer.update()
+    span = (ends[0].matrix_world.translation - ends[1].matrix_world.translation).length
+    for e in ends:
+        e["outer_radius"] = outer_radius
+        e["rod_radius"] = rod_radius
+        e["outer_length"] = span * 0.6
+        rig.extras.append(e)
+    return ends[0], ends[1]

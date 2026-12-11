@@ -117,6 +117,7 @@ public static class MechModelParts
             joint.AddChild(node);
             node.Transform = unscale;
             if (node is MeshInstance3D mesh) mesh.MaterialOverride = rig.PaintMaterial;
+            node.Visible = !pn.Wreck; // wreck parts appear when their section is destroyed (MechNode)
             rig.Parts.Add((pn, node));
         }
         foreach (var (index, joint, position) in mounts) rig.Mounts[index] = (joint, position / s);

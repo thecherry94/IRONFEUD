@@ -10,7 +10,7 @@ def write_glb(rig, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     for obj in bpy.context.scene.objects:
         obj.select_set(False)
-    for obj in list(rig.joints.values()) + rig.mounts + rig.parts:
+    for obj in list(rig.joints.values()) + rig.mounts + rig.extras + rig.parts:
         obj.hide_set(False)
         obj.select_set(True)
     bpy.ops.export_scene.gltf(
