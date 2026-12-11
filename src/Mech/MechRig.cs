@@ -69,6 +69,9 @@ public sealed class MechRig
     /// <summary>The weapon models on a modelled chassis' mounts, by loadout index (a pivot at the mount, barrel along -Z).</summary>
     public readonly Dictionary<int, Node3D> Weapons = new();
 
+    /// <summary>The weapon models that pivot on their mounts to hold the aim line (<see cref="WeaponGimbal"/>).</summary>
+    public readonly List<(Node3D Weapon, Hardpoint At, float Cone)> Gimbals = new();
+
     /// <summary>Marking spots of a modelled chassis, in their joint's frame (rig units).</summary>
     public readonly List<(string Name, Node3D Joint, Transform3D Local)> Decals = new();
 
@@ -255,8 +258,11 @@ public sealed class MechRig
             if (child is VisualInstance3D vi) vi.Layers = hidden ? HeadLayer : 1u;
     }
 
-    public void Apply(MechPose pose)
+    /// <param name="gimbal">0..1: how hard the weapon gimbals hold the aim line (0 on a wreck).</param>
+    public void Apply(MechPose pose, float gimbal = 1f)
     {
+        foreach (var (weapon, at, cone) in Gimbals) weapon.Quaternion = WeaponGimbal.OnMount(pose, at, cone, gimbal).ToGodot();
+
         Pelvis.Transform = new Transform3D(new Basis(pose.PelvisRotation.ToGodot()).Scaled(Vector3.One * Scale), pose.PelvisPosition.ToGodot());
         TorsoBase.Quaternion = pose.TorsoRotation.ToGodot();
         Head.Quaternion = pose.HeadRotation.ToGodot();

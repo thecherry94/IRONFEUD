@@ -12,6 +12,32 @@ namespace IronFeud.Logic.Mech.Weapons;
 public static class WeaponGimbal
 {
     /// <summary>
+    /// Cone half-angles (radians), from the measured gap between mount and aim line. An arm already follows the aim, so
+    /// its weapon only takes out the arm's swing and shudder (up to 12-18 degrees at a walk). The torso never pitches
+    /// with the aim, so a hull weapon carries the whole elevation itself (29 degrees at full aim up).
+    /// </summary>
+    public const float ArmCone = 0.32f, HullCone = 0.55f;
+
+    /// <summary>The cone of a weapon on a hardpoint. Missile launchers are fixed boxes: their missiles steer.</summary>
+    public static float Cone(Hardpoint at, WeaponKind kind) =>
+        kind == WeaponKind.Missile ? 0f : OnArm(at) ? ArmCone : HullCone;
+
+    private static bool OnArm(Hardpoint at) => at is Hardpoint.RightArm or Hardpoint.LeftArm;
+
+    /// <summary>
+    /// The weapon's rotation on its mount for this pose: arm weapons hold the arm aim line on their forearm, hull
+    /// weapons the torso aim line on the torso. <paramref name="strength"/> 0..1 fades it out (a collapsing wreck).
+    /// </summary>
+    public static Quaternion OnMount(MechPose pose, Hardpoint at, float cone, float strength = 1f)
+    {
+        if (strength <= 0f || cone <= 0f) return Quaternion.Identity;
+        Quaternion q = OnArm(at)
+            ? Solve(pose.ElbowWorldRotations[at == Hardpoint.LeftArm ? 0 : 1], pose.ArmAimDirection, cone)
+            : Solve(pose.TorsoWorldRotation, pose.AimDirection, cone);
+        return strength >= 1f ? q : Quaternion.Slerp(Quaternion.Identity, q, strength);
+    }
+
+    /// <summary>
     /// The weapon's rotation on its mount (barrel along -Z at rest) that points it along <paramref name="aimDirection"/>
     /// (world, unit), or as far toward it as <paramref name="maxAngle"/> (radians) allows.
     /// </summary>

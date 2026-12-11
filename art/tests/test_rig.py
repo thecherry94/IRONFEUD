@@ -136,6 +136,32 @@ class Overrides(unittest.TestCase):
         rig = rigmod.load("Harrow", path=FIXTURE, overrides={"Mounts": {2: [0.0, 3.0, 1.0]}})
         self.assertTrue(near(rig.mounts[2].location, rigmod.to_blender((0.0, 3.0, 1.0))))
 
+    def test_a_gimballed_part_pivots_about_its_mount_in_a_pose_and_rests_while_standing(self):
+        import math
+        rigmod.reset_scene()
+        rig = rigmod.load("Harrow", path=FIXTURE)
+        mount = rig.mounts[3]  # the chest laser, on the torso
+        mesh = bpy.data.meshes.new("barrel")
+        base, tip = mount.location.copy(), mount.location + Vector((0, 2.0, 0))  # 2 m ahead: Godot -Z is Blender +Y
+        mesh.from_pydata([base, tip, base + Vector((0.1, 0, 0))], [], [(0, 1, 2)])
+        obj = bpy.data.objects.new("barrel", mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        part = rig.part("Torso", "TorsoLeft", "wpn_test", obj, space="local")
+        rig.gimbal(part, 3)
+        turns = [[0, 0, 0, 1]] * len(rig.mounts)
+        turns[3] = [math.sin(0.15), 0, 0, math.cos(0.15)]  # 0.3 rad up, in Godot axes
+        rig.data["poses"]["aim_up"]["gimbals"] = turns
+        rig.apply_pose("aim_up")
+        torso = rig.joints["Torso"].matrix_world.inverted()
+        self.assertTrue(near(torso @ part.matrix_world @ base, base), "the mount end moved")
+        raised = torso @ part.matrix_world @ tip
+        self.assertTrue(near(raised, base + Vector((0, 2.0 * math.cos(0.3), 2.0 * math.sin(0.3)))), str(raised))
+        rig.apply_pose("twist_l")  # a pose without gimbals in the data: at rest
+        self.assertTrue(near(torso.inverted() @ torso @ part.matrix_basis @ tip, tip))
+        rig.data["poses"]["stand"]["gimbals"] = turns
+        rig.apply_pose("stand")
+        self.assertTrue(near(part.matrix_basis @ tip, tip), "standing is the modelling pose: weapons at rest")
+
     def test_digitigrade_legs_borrowed_from_another_chassis(self):
         rig = rigmod.load("Harrow", path=FIXTURE, overrides={"LegsFrom": "Sicklefoot", "L1": 2.6, "L2": 2.8, "L3": 2.2})
         self.assertIn("HockL", rig.joints)

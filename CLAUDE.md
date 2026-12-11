@@ -60,7 +60,7 @@ godot --path . --headless --import # import new or changed assets (a rebuilt .gl
 dotnet test tests/                 # pure-logic unit tests (xUnit)
 # Modes: --watch=lance|1v1|2v2 (AI vs AI, default lance: one of each class per side), --play=1v1|2v2, --range (firing range),
 # --parade (every design running laps, for gait work), --lineup (every design standing in a row: silhouette check); in game F5-F11.
-# Captures: --autopilot (range, scripted walk, fires 3-9 s, jumps at 2 / 7 / 12 s if the chassis has jets), --range-demo (range, scripted shooting);
+# Captures: --autopilot (range, scripted walk, aim sweeping up and down, fires 3-9 s, jumps at 2 / 7 / 12 s if the chassis has jets), --range-demo (range, scripted shooting);
 # --camera=chase|cockpit|orbit|overview; --debug shows gait and hit spheres; --light|--heavy|--assault and --sicklefoot pick the player's class and model (L / M cycle in game);
 # --select=N starts on mech N (Tab order); --orbit=theta,phi,radius fixes the orbit camera (captures);
 # --map=nml|hills|flat picks the battle map (T cycles; No Man's Land is the default); --seed=N varies it:

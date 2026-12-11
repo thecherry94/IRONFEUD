@@ -135,6 +135,7 @@ public partial class PlayerMechController : Node
             _throttle = _autopilotTime < 14f ? Mathf.Min(1f, _autopilotTime * 0.25f) : 0f;
             turn = _autopilotTime is > 6f and < 11f ? Mathf.Sin((_autopilotTime - 6f) * 1.2f) : 0f;
             _twistTarget = 0.5f * Mathf.Sin(_autopilotTime * 0.4f);
+            _aimTarget = 0.45f * Mathf.Sin(_autopilotTime * 0.9f); // sweeps the guns up and down (weapon gimbals)
             fire = _autopilotTime is > 3f and < 9f ? (1u << Mech.Sim.Weapons.Mounts.Count) - 1u : 0u;
             // A standing hop at 2 s, a running jump at 7 s and a long burn at 12 s (if the chassis has jets).
             jump = _autopilotTime is > 2f and < 2.4f or > 7f and < 7.7f or > 12f and < 13.2f;

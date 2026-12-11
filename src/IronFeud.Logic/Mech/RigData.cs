@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
@@ -25,6 +26,9 @@ public sealed class RigPose
     public readonly Dictionary<string, RigTransform> Joints = new();
     public readonly List<RigSphere> Spheres = new();
     public readonly List<RigBox> Boxes = new();
+
+    /// <summary>Each weapon's pivot on its mount in this pose (local to the mount's joint, by loadout index): <see cref="Weapons.WeaponGimbal"/>.</summary>
+    public readonly List<Quaternion> Gimbals = new();
 }
 
 /// <summary>
@@ -250,6 +254,7 @@ public static class RigDataExporter
 
         foreach (var v in pose.HitVolumes) p.Spheres.Add(new(v.Section.ToString(), P(v.Center), v.Radius));
         foreach (var b in pose.HitBoxes) p.Boxes.Add(new(b.Section.ToString(), P(b.Center), Q(b.Rotation), b.HalfExtents));
+        foreach (var (spec, at) in c.Loadout) p.Gimbals.Add(Weapons.WeaponGimbal.OnMount(pose, at, Weapons.WeaponGimbal.Cone(at, spec.Kind)));
         return p;
     }
 
@@ -293,7 +298,7 @@ public static class RigDataExporter
             Lines(sb, p.Spheres, s => $"    {{ \"section\": \"{s.Section}\", \"center\": {V(s.Center)}, \"radius\": {N(s.Radius)} }}");
             sb.Append("   ],\n   \"boxes\": [\n");
             Lines(sb, p.Boxes, b => $"    {{ \"section\": \"{b.Section}\", \"center\": {V(b.Center)}, \"rot\": {Qt(b.Rot)}, \"half\": {V(b.Half)} }}");
-            sb.Append("   ]\n  }").Append(k < PoseNames.Length - 1 ? ",\n" : "\n");
+            sb.Append("   ],\n   \"gimbals\": [").Append(string.Join(", ", p.Gimbals.Select(Qt))).Append("]\n  }").Append(k < PoseNames.Length - 1 ? ",\n" : "\n");
         }
         sb.Append(" }\n}\n");
         return sb.ToString();

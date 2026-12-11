@@ -18,7 +18,12 @@ public sealed class WeaponMount
     /// <summary>The damage section carrying it: its arm, or the torso section the rack sits in.</summary>
     public readonly MechSection Section;
 
+    /// <summary>The muzzle at rest in its joint's frame: <see cref="Barrel"/> ahead (-Z) of the mount's anchor.</summary>
     public readonly Vector3 Offset;
+
+    /// <summary>Anchor-to-muzzle length (m), and the cone the weapon pivots in at its anchor (<see cref="WeaponGimbal"/>).</summary>
+    public readonly float Barrel, GimbalCone;
+
     public float Cooldown;
 
     /// <summary>The section carrying it is destroyed.</summary>
@@ -46,11 +51,14 @@ public sealed class WeaponMount
     public float CycleFactor = 1f;
 
     /// <param name="section">For torso mounts (arm -1): the torso section it sits in; arms always use their arm.</param>
-    public WeaponMount(WeaponSpec spec, int arm, Vector3 offset, MechSection section = MechSection.Torso)
+    /// <param name="barrel">Anchor-to-muzzle length; with <paramref name="gimbalCone"/> the muzzle swings about the anchor.</param>
+    public WeaponMount(WeaponSpec spec, int arm, Vector3 offset, MechSection section = MechSection.Torso, float barrel = 0f, float gimbalCone = 0f)
     {
         Spec = spec;
         Arm = arm;
         Offset = offset;
+        Barrel = barrel;
+        GimbalCone = gimbalCone;
         Section = arm == 0 ? MechSection.ArmLeft : arm == 1 ? MechSection.ArmRight : section;
         AmmoSection = MechDamage.Parent(Section) is var parent && arm >= 0 ? parent : Section;
         Ammo = spec.UsesAmmo ? spec.Rounds : -1;
@@ -110,14 +118,15 @@ public sealed class MechWeapons
         for (int i = 0; i < t.Loadout.Length; i++)
         {
             var (spec, at) = t.Loadout[i];
-            Vector3 muzzle = t.MountAnchor(i) - Vector3.UnitZ * (spec.Length * t.Scale);
+            float barrel = spec.Length * t.Scale, cone = WeaponGimbal.Cone(at, spec.Kind);
+            Vector3 muzzle = t.MountAnchor(i) - Vector3.UnitZ * barrel;
             w.Mounts.Add(at switch
             {
-                Hardpoint.RightArm => new WeaponMount(spec, 1, muzzle),
-                Hardpoint.LeftArm => new WeaponMount(spec, 0, muzzle),
-                Hardpoint.ChestLeft => new WeaponMount(spec, -1, muzzle, MechSection.TorsoLeft),
-                Hardpoint.ChestRight => new WeaponMount(spec, -1, muzzle, MechSection.TorsoRight),
-                _ => new WeaponMount(spec, -1, muzzle, TorsoSectionAt(t.TorsoMount.X, t.Scale)),
+                Hardpoint.RightArm => new WeaponMount(spec, 1, muzzle, barrel: barrel, gimbalCone: cone),
+                Hardpoint.LeftArm => new WeaponMount(spec, 0, muzzle, barrel: barrel, gimbalCone: cone),
+                Hardpoint.ChestLeft => new WeaponMount(spec, -1, muzzle, MechSection.TorsoLeft, barrel, cone),
+                Hardpoint.ChestRight => new WeaponMount(spec, -1, muzzle, MechSection.TorsoRight, barrel, cone),
+                _ => new WeaponMount(spec, -1, muzzle, TorsoSectionAt(t.TorsoMount.X, t.Scale), barrel, cone),
             });
         }
         return w;
@@ -129,9 +138,19 @@ public sealed class MechWeapons
 
     public Vector3 MuzzlePosition(int weapon, MechPose pose)
     {
+        // The barrel pivots at its anchor to hold the aim line (the weapon model does the same), so the muzzle swings
+        // with it: shots and flashes leave where the barrel points.
         var m = Mounts[weapon];
-        if (m.OnTorso) return pose.TorsoWorldPosition + Vector3.Transform(m.Offset, pose.TorsoWorldRotation);
-        return pose.ElbowWorldPositions[m.Arm] + Vector3.Transform(m.Offset, pose.ElbowWorldRotations[m.Arm]);
+        Quaternion joint = m.OnTorso ? pose.TorsoWorldRotation : pose.ElbowWorldRotations[m.Arm];
+        Vector3 jointPos = m.OnTorso ? pose.TorsoWorldPosition : pose.ElbowWorldPositions[m.Arm];
+        Vector3 offset = m.Offset;
+        if (m.GimbalCone > 0f)
+        {
+            Vector3 rest = -Vector3.UnitZ * m.Barrel;
+            Quaternion q = WeaponGimbal.Solve(joint, m.OnTorso ? pose.AimDirection : pose.ArmAimDirection, m.GimbalCone);
+            offset += Vector3.Transform(rest, q) - rest;
+        }
+        return jointPos + Vector3.Transform(offset, joint);
     }
 
     public bool CanFire(int weapon) => Mounts[weapon].Cooldown <= 0f && !Mounts[weapon].Offline && !HeatLocked;

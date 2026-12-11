@@ -142,6 +142,7 @@ def attach(rig):
             name = f"wpn_{m['index']}_{p.name}"
             part = rig.part(m["joint"], section, name, p)
             part["no_export"] = True
+            rig.gimbal(part, m["index"])
             rig.asymmetric.add(name)
             placed.append(part)
         made.append(placed)

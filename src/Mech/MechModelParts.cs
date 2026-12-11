@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using IronFeud.Core;
 using IronFeud.Logic.Mech;
+using IronFeud.Logic.Mech.Weapons;
 
 namespace IronFeud.Mech;
 
@@ -123,7 +124,7 @@ public static class MechModelParts
         foreach (var (index, joint, position) in mounts)
         {
             rig.Mounts[index] = (joint, position / s);
-            if (index < chassis.Loadout.Length) AttachWeapon(rig, index, chassis.Loadout[index].Weapon.Name, joint, position / s);
+            if (index < chassis.Loadout.Length) AttachWeapon(rig, index, chassis.Loadout[index], joint, position / s);
         }
         foreach (var (name, joint, local) in decals) rig.Decals.Add((name, joint, new Transform3D(local.Basis, local.Origin / s)));
         foreach (var ends in pistonEnds.Values)
@@ -137,11 +138,11 @@ public static class MechModelParts
     /// <summary>
     /// The weapon's model on its mount (assets/weapons, built by art/weapons): origin on the mount, barrel along -Z.
     /// It is authored at the medium size and sits under the rig joint, so it grows with the chassis exactly like the
-    /// simulation's muzzle offset. Without a model file the mount stays empty here and the caller draws the box weapon.
+    /// simulation's muzzle offset. It pivots there to hold the aim line (MechRig.Gimbals). Without a model file the mount stays empty here and the caller draws the box weapon.
     /// </summary>
-    private static void AttachWeapon(MechRig rig, int index, string weaponName, Node3D joint, Vector3 position)
+    private static void AttachWeapon(MechRig rig, int index, MountDef mount, Node3D joint, Vector3 position)
     {
-        string path = WeaponPath(weaponName);
+        string path = WeaponPath(mount.Weapon.Name);
         if (!ResourceLoader.Exists(path) || ResourceLoader.Load(path) is not PackedScene scene || scene.Instantiate() is not Node3D model) return;
         model.Name = $"Weapon{index}";
         model.Position = position;
@@ -155,6 +156,8 @@ public static class MechModelParts
             if (n is MeshInstance3D mesh) mesh.MaterialOverride = rig.PaintMaterial;
         }
         rig.Weapons[index] = model;
+        float cone = WeaponGimbal.Cone(mount.At, mount.Weapon.Kind);
+        if (cone > 0f) rig.Gimbals.Add((model, mount.At, cone));
     }
 
     private static string? ParentJointName(Node3D n) =>

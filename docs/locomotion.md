@@ -164,6 +164,20 @@ AMAX (70 % of the horizontal reach at 95 % extension) and walk-to-run speeds fro
 only describe their bodies. A plain reverse knee (2 segments, knee back) would be the other root of the 2-bone solve
 (hip pitch α − β); not used yet.
 
+## Weapon gimbals (Godot addition, 2026-12-11)
+Every gun pivots at its mount to hold the aim line (`WeaponGimbal`, pure logic): the stabilisation the shots already
+had becomes visible, barrels steady while the torso sways and the arms shudder.
+- Measured gap between mount and aim line without gimbals: arms up to 12-18 degrees at a walk (arm swing and
+  shudder), hull guns 29 degrees at full aim up, because the torso never pitches with the aim.
+- Cones (half-angle): arm weapons 0.32 rad, chest and rack guns 0.55 rad, missile launchers fixed. Yaw then pitch, no
+  roll. A collapsing wreck lets go (strength fades with the collapse).
+- The simulation's muzzle swings with the barrel (`MechWeapons.MuzzlePosition`), so shots and flashes leave where the
+  barrel points. The view applies the same rotation to the weapon models (`MechRig.Gimbals`).
+- The rig data carries each weapon's gimbal rotation per pose, and the Blender clipping check pivots the weapon
+  models with it (standing is the modelling pose: weapons at rest).
+- Pinned by `WeaponGimbalTests`: on every chassis the barrels stay within 0.01 rad of the aim line walking, running,
+  twisting and at full elevation.
+
 ## Terrain (step 5)
 Ground is an `IGround` (the `ArenaMap`, backed by a `HeightField`: 4 m grid, bilinear, value-noise hills of ~±9 m at
 140 m wavelength, fading to 0 at the map edge, flattened at spawns). Null ground = flat y = 0 (tests, range).

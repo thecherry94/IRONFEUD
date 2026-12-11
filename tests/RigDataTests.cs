@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using IronFeud.Logic.Mech;
+using Weapons = IronFeud.Logic.Mech.Weapons;
 using Xunit;
 
 namespace IronFeud.Tests;
@@ -162,6 +163,24 @@ public class RigDataTests
         Assert.InRange(Yaw("twist_l"), c.TwistMax - 0.05f, c.TwistMax + 0.05f);  // + = left
         Assert.InRange(Yaw("twist_r"), -c.TwistMax - 0.05f, -c.TwistMax + 0.05f);
         Assert.InRange(Yaw("stand"), -0.05f, 0.05f);
+    }
+
+    [Fact]
+    public void Build_EveryPose_CarriesTheWeaponGimbals()
+    {
+        // The Blender clipping check pivots the weapon models like the game does: a chest gun raised to full elevation
+        // must not cut into the hull.
+        var c = MechChassis.Design(MechModel.Harrow);
+        var d = RigDataExporter.Build(c);
+        foreach (var p in d.Poses.Values) Assert.Equal(c.Loadout.Length, p.Gimbals.Count);
+        int chest = Array.FindIndex(c.Loadout, m => m.At is Hardpoint.ChestLeft or Hardpoint.ChestRight && m.Weapon.Kind != Weapons.WeaponKind.Missile);
+        Assert.True(chest >= 0, "Harrow should carry a gun in its chest");
+        float Pitch(string pose) => MathF.Asin(Vector3.Transform(-Vector3.UnitZ, d.Poses[pose].Gimbals[chest]).Y);
+        Assert.True(Pitch("aim_up") > c.AimMax - 0.05f, $"aim_up: the chest gun is raised {Pitch("aim_up"):0.00} rad");
+        Assert.True(Pitch("aim_down") < c.AimMin + 0.15f, $"aim_down: the chest gun is at {Pitch("aim_down"):0.00} rad");
+        for (int i = 0; i < c.Loadout.Length; i++)
+            if (c.Loadout[i].Weapon.Kind == Weapons.WeaponKind.Missile)
+                Assert.True(MathF.Abs(d.Poses["aim_up"].Gimbals[i].W) > 0.99999f, "missile launchers are fixed");
     }
 
     [Fact]

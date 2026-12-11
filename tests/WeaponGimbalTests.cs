@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using IronFeud.Logic.Core;
+using IronFeud.Logic.Mech;
 using IronFeud.Logic.Mech.Weapons;
 using Xunit;
 
@@ -82,5 +83,99 @@ public class WeaponGimbalTests
         var q = WeaponGimbal.Solve(Quaternion.Identity, Vector3.UnitZ, Cone);
         Assert.True(MathF.Acos(Vector3.Dot(Barrel(Quaternion.Identity, q), Forward)) <= Cone + 1e-4f);
         Assert.False(float.IsNaN(q.X + q.Y + q.Z + q.W));
+    }
+
+    private const float H = 1f / 120f;
+
+    /// <summary>The worst angle (radians) between each gimballed barrel and its aim line over 6 s of this input.</summary>
+    private static float WorstError(MechChassis c, MechInput input, bool gimballed)
+    {
+        var m = new MechLocomotion(c);
+        for (int i = 0; i < 120 * 6; i++) m.Step(input, H);
+        float worst = 0f;
+        for (int i = 0; i < 120 * 6; i++)
+        {
+            m.Step(input, H);
+            var p = m.Pose;
+            foreach (var mount in c.Loadout)
+            {
+                float cone = WeaponGimbal.Cone(mount.At, mount.Weapon.Kind);
+                if (cone <= 0f) continue;
+                bool arm = mount.At is Hardpoint.LeftArm or Hardpoint.RightArm;
+                Quaternion joint = arm ? p.ElbowWorldRotations[mount.At == Hardpoint.LeftArm ? 0 : 1] : p.TorsoWorldRotation;
+                Quaternion local = gimballed ? WeaponGimbal.OnMount(p, mount.At, cone) : Quaternion.Identity;
+                Vector3 aim = arm ? p.ArmAimDirection : p.AimDirection;
+                worst = MathF.Max(worst, MathF.Acos(Math.Clamp(Vector3.Dot(Barrel(joint, local), aim), -1f, 1f)));
+            }
+        }
+        return worst;
+    }
+
+    public static TheoryData<MechModel> Designs => new()
+    {
+        MechModel.Sicklefoot, MechModel.Bodkin, MechModel.Bascinet, MechModel.Brigandine, MechModel.Harrow, MechModel.Barbican,
+    };
+
+    [Theory]
+    [MemberData(nameof(Designs))]
+    public void OnEveryChassis_TheBarrelsHoldTheAimLine_WalkingRunningAndAtFullElevation(MechModel model)
+    {
+        // Measured without gimbals (2026-12-11): arms up to 18 degrees off their aim line at a walk, hull guns 29
+        // degrees off at full aim up, because the torso never pitches with the aim.
+        var c = MechChassis.Design(model);
+        var inputs = new[]
+        {
+            new MechInput { Throttle = 0.6f },
+            new MechInput { Throttle = 1f },
+            new MechInput { AimTarget = c.AimMax + c.ArmPitchMax },
+            new MechInput { AimTarget = c.AimMin - c.ArmPitchMax },
+            new MechInput { Throttle = 0.6f, TwistTarget = c.TwistMax + c.ArmYawMax },
+        };
+        float bare = 0f;
+        foreach (var input in inputs)
+        {
+            bare = MathF.Max(bare, WorstError(c, input, gimballed: false));
+            float held = WorstError(c, input, gimballed: true);
+            Assert.True(held < 0.01f, $"{model}: a barrel is {held * 180f / MathF.PI:0.0} deg off its aim line (throttle {input.Throttle}, aim {input.AimTarget:0.00})");
+        }
+        Assert.True(bare > 0.1f, $"{model}: without gimbals the barrels were only {bare:0.000} rad off; the test measures nothing");
+    }
+
+    [Fact]
+    public void MissileLaunchers_AreFixed_AndAWreckLetsGo()
+    {
+        Assert.Equal(0f, WeaponGimbal.Cone(Hardpoint.Rack, WeaponKind.Missile));
+        Assert.True(WeaponGimbal.Cone(Hardpoint.ChestLeft, WeaponKind.Beam) > WeaponGimbal.Cone(Hardpoint.RightArm, WeaponKind.Projectile));
+        var pose = new MechPose { AimDirection = Dir(0f, 0.3f), ArmAimDirection = Dir(0f, 0.3f) };
+        Assert.True(MathF.Abs(WeaponGimbal.OnMount(pose, Hardpoint.ChestLeft, 0.55f, strength: 0f).W) > 0.99999f);
+        Vector3 half = Barrel(Quaternion.Identity, WeaponGimbal.OnMount(pose, Hardpoint.ChestLeft, 0.55f, strength: 0.5f));
+        Assert.Equal(0.15f, MathF.Asin(half.Y), 3);
+    }
+
+    [Fact]
+    public void TheMuzzle_SwingsWithTheBarrel_SoShotsLeaveWhereItPoints()
+    {
+        // Full aim up on Harrow: the torso stays level, so a fixed muzzle would sit metres below the raised barrel.
+        var c = MechChassis.Design(MechModel.Harrow);
+        var m = new MechLocomotion(c);
+        var weapons = MechWeapons.ForChassis(c);
+        var input = new MechInput { AimTarget = c.AimMax };
+        for (int i = 0; i < 120 * 4; i++) m.Step(input, H);
+        var p = m.Pose;
+        int checkedMounts = 0;
+        for (int i = 0; i < c.Loadout.Length; i++)
+        {
+            var mount = weapons.Mounts[i];
+            if (mount.GimbalCone <= 0f) continue;
+            Quaternion joint = mount.OnTorso ? p.TorsoWorldRotation : p.ElbowWorldRotations[mount.Arm];
+            Vector3 jointPos = mount.OnTorso ? p.TorsoWorldPosition : p.ElbowWorldPositions[mount.Arm];
+            Vector3 anchor = jointPos + Vector3.Transform(c.MountAnchor(i), joint);
+            Vector3 barrel = weapons.MuzzlePosition(i, p) - anchor;
+            Assert.Equal(mount.Barrel, barrel.Length(), 3);
+            Vector3 aim = mount.OnTorso ? p.AimDirection : p.ArmAimDirection;
+            Assert.True(Vector3.Dot(Vector3.Normalize(barrel), aim) > 0.9999f, $"mount {i} ({c.Loadout[i].At}): the muzzle is off the aim line");
+            checkedMounts++;
+        }
+        Assert.True(checkedMounts >= 3);
     }
 }

@@ -59,6 +59,8 @@ class Rig:
         self.allow_clip = set()
         # Part names that exist on the left only, by design (the symmetry check skips them).
         self.asymmetric = set()
+        # Weapon parts that pivot on their mount in a pose, as (part, mount index): see gimbal().
+        self.gimballed = []
         self.pose = None
         self._collection = bpy.context.scene.collection
         for j in data["joints"]:
@@ -97,8 +99,19 @@ class Rig:
             obj = self.joints[j["name"]]
             parent = world[j["parent"]] if j["parent"] else IDENTITY
             obj.matrix_basis = parent.inverted() @ world[j["name"]]
+        # Weapons pivot on their mounts to hold the aim line, as in the game (WeaponGimbal). The standing pose is the
+        # modelling pose: weapons stay at rest there, so parts keep an identity transform.
+        turns = self.data["poses"].get(name, {}).get("gimbals") if name != "stand" else None
+        for part, index in self.gimballed:
+            at = Matrix.Translation(self.mounts[index].location)
+            turn = quat_to_blender(turns[index]).to_matrix().to_4x4() if turns else IDENTITY
+            part.matrix_basis = at @ turn @ at.inverted()
         self.pose = name
         bpy.context.view_layer.update()
+
+    def gimbal(self, part, mount_index):
+        """Makes a registered part pivot about a mount with the pose's gimbal rotation (a weapon model on its mount)."""
+        self.gimballed.append((part, mount_index))
 
     def local(self, joint, godot_world_point):
         """A stand-pose world point (Godot axes) in that joint's local frame (Blender axes)."""

@@ -94,7 +94,7 @@ public partial class MechNode : Node3D
     {
         var body = Locomotion.Body;
         GlobalTransform = new Transform3D(new Basis(Vector3.Up, body.Psi), body.Position.ToGodot());
-        Rig.Apply(Sim.Pose);
+        Rig.Apply(Sim.Pose, 1f - Locomotion.CollapseAmount);
     }
 
     public void OnDamaged(in DamageReport report)
