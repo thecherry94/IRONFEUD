@@ -56,6 +56,43 @@ public sealed class MechRig
     public float Scale = 1f;
 
     private readonly List<Piston> _pistons = new();
+
+    /// <summary>Set by <c>--boxes</c>: dress every mech with the box placeholder even where a model exists.</summary>
+    public static bool ForceBoxes;
+
+    /// <summary>The modelled parts attached by <see cref="MechModelParts"/> (empty for a box-dressed rig).</summary>
+    public readonly List<(PartName Name, Node3D Node)> Parts = new();
+
+    /// <summary>Weapon mounts of a modelled chassis: loadout index -> the joint it rides and its place there (rig units).</summary>
+    public readonly Dictionary<int, (Node3D Joint, Vector3 Position)> Mounts = new();
+
+    /// <summary>Marking spots of a modelled chassis, in their joint's frame (rig units).</summary>
+    public readonly List<(string Name, Node3D Joint, Transform3D Local)> Decals = new();
+
+    public bool Modelled => Parts.Count > 0;
+
+    /// <summary>Painted armour for model parts that bring no material of their own.</summary>
+    public Material DefaultPartMaterial => _m.Armor;
+
+    private static readonly HashSet<MechModel> Reported = new(), Warned = new();
+
+    /// <summary>The rig's joints by the names the model files use (see <see cref="PartName.Joints"/>).</summary>
+    public Dictionary<string, Node3D> JointNodes()
+    {
+        var joints = new Dictionary<string, Node3D> { ["Pelvis"] = Pelvis, ["TorsoBase"] = TorsoBase, ["Torso"] = Torso, ["Head"] = Head };
+        for (int i = 0; i < 2; i++)
+        {
+            string s = i == 0 ? "L" : "R";
+            joints["LegRoot" + s] = Legs[i].Root;
+            joints["Hip" + s] = Legs[i].Hip;
+            joints["Knee" + s] = Legs[i].Knee;
+            if (Legs[i].Hock is { } hock) joints["Hock" + s] = hock;
+            joints["Ankle" + s] = Legs[i].Ankle;
+            joints["Shoulder" + s] = Arms[i].Shoulder;
+            joints["Elbow" + s] = Arms[i].Elbow;
+        }
+        return joints;
+    }
     private Node3D _owner = null!;
     private Mats _m = null!;
 
@@ -157,15 +194,21 @@ public sealed class MechRig
             r.Arms[i] = arm;
         }
 
-        switch (t.Model)
-        {
-            case MechModel.Sicklefoot: r.DressSicklefoot(t); break;
-            case MechModel.Bodkin: r.DressBodkin(t); break;
-            case MechModel.Brigandine: r.DressBrigandine(t); break;
-            case MechModel.Harrow: r.DressHarrow(t); break;
-            case MechModel.Barbican: r.DressBarbican(t); break;
-            default: r.DressBascinet(t); break;
-        }
+        // Modelled parts where the chassis has a model (assets/mechs), the box placeholder otherwise.
+        string? problem = null;
+        bool modelled = !ForceBoxes && MechModelParts.TryAttach(r, t, out problem);
+        if (problem != null && Warned.Add(t.Model)) GD.PushWarning($"model {t.Model}: {problem}; using the box placeholder");
+        if (modelled && Reported.Add(t.Model)) GD.Print($"model {t.Model.ToString().ToLowerInvariant()}: {r.Parts.Count} parts attached");
+        if (!modelled)
+            switch (t.Model)
+            {
+                case MechModel.Sicklefoot: r.DressSicklefoot(t); break;
+                case MechModel.Bodkin: r.DressBodkin(t); break;
+                case MechModel.Brigandine: r.DressBrigandine(t); break;
+                case MechModel.Harrow: r.DressHarrow(t); break;
+                case MechModel.Barbican: r.DressBarbican(t); break;
+                default: r.DressBascinet(t); break;
+            }
         for (int i = 0; i < t.Loadout.Length; i++)
         {
             var (spec, at) = t.Loadout[i];
@@ -736,7 +779,7 @@ public sealed class MechRig
 
     // ---------- helpers ----------
 
-    private void AddPiston(Node3D a, Vector3 localA, Node3D b, Vector3 localB, float rOuter, float rRod, float outerLength)
+    public void AddPiston(Node3D a, Vector3 localA, Node3D b, Vector3 localB, float rOuter, float rRod, float outerLength)
     {
         float s = Scale;
         var outer = NewCyl(rOuter * s, rOuter * s, 1f, _m.Frame, segments: 10);

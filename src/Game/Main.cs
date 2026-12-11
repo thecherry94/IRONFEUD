@@ -106,6 +106,7 @@ public partial class Main : Node3D
                 case "--assault": _playerClass = ChassisClass.Assault; break;
                 case "--sicklefoot": _playerModel = MechModel.Sicklefoot; break;
                 case "--debug": _gaitDebug = true; break;
+                case "--boxes": MechRig.ForceBoxes = true; break;
                 case "--flat" or "--map=flat": _map = MapKind.Flat; break;
                 case "--map=hills": _map = MapKind.Hills; break;
                 case "--map=nml": _map = MapKind.NoMansLand; break;
