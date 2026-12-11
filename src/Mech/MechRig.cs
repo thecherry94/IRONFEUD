@@ -66,6 +66,9 @@ public sealed class MechRig
     /// <summary>Weapon mounts of a modelled chassis: loadout index -> the joint it rides and its place there (rig units).</summary>
     public readonly Dictionary<int, (Node3D Joint, Vector3 Position)> Mounts = new();
 
+    /// <summary>The weapon models on a modelled chassis' mounts, by loadout index (a pivot at the mount, barrel along -Z).</summary>
+    public readonly Dictionary<int, Node3D> Weapons = new();
+
     /// <summary>Marking spots of a modelled chassis, in their joint's frame (rig units).</summary>
     public readonly List<(string Name, Node3D Joint, Transform3D Local)> Decals = new();
 
@@ -235,6 +238,7 @@ public sealed class MechRig
             }
         for (int i = 0; i < t.Loadout.Length; i++)
         {
+            if (r.Weapons.ContainsKey(i)) continue; // a weapon model is on this mount
             var (spec, at) = t.Loadout[i];
             Vector3 anchor = t.MountAnchor(i).ToGodot() / s;
             if (at == Hardpoint.Rack) r.BuildRack(r.Torso, spec, anchor);

@@ -4,13 +4,12 @@ import os
 import bpy
 
 
-def write_glb(rig, path):
-    """Writes the rig's joints, parts and mounts as one .glb (+Y up, so Godot reads forward as -Z)."""
-    rig.apply_pose("stand")
+def write_objects(objects, path):
+    """Exports exactly these objects as one .glb (+Y up, so Godot reads Blender's +Y as forward, -Z)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     for obj in bpy.context.scene.objects:
         obj.select_set(False)
-    for obj in list(rig.joints.values()) + rig.mounts + rig.extras + rig.parts:
+    for obj in objects:
         obj.hide_set(False)
         obj.select_set(True)
     bpy.ops.export_scene.gltf(
@@ -31,3 +30,11 @@ def write_glb(rig, path):
         export_tangents=False,
     )
     return path
+
+
+def write_glb(rig, path):
+    """Writes the rig's joints, parts and mounts as one .glb. Review-only parts (no_export: the weapon models shown on
+    their mounts) stay out: the game loads those from assets/weapons."""
+    rig.apply_pose("stand")
+    parts = [p for p in rig.parts if not p.get("no_export")]
+    return write_objects(list(rig.joints.values()) + rig.mounts + rig.extras + parts, path)

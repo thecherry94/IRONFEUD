@@ -26,7 +26,7 @@
  "mounts": [
   { "index": 0, "hardpoint": "RightArm", "weapon": "heavy_cannon", "joint": "ElbowR", "pos": [0.4945, 1.8975, -2.001] },
   { "index": 1, "hardpoint": "LeftArm", "weapon": "heavy_laser", "joint": "ElbowL", "pos": [-0.4485, 1.2535, -2.1045] },
-  { "index": 2, "hardpoint": "Rack", "weapon": "arc_missiles", "joint": "Torso", "pos": [-2.1045, 4.347, 0.598] },
+  { "index": 2, "hardpoint": "Rack", "weapon": "arc_missiles", "joint": "Torso", "pos": [-1.6675, 4.5425, -0.2875] },
   { "index": 3, "hardpoint": "ChestLeft", "weapon": "laser", "joint": "Torso", "pos": [-1.5985, 0.897, -1.8515] },
   { "index": 4, "hardpoint": "ChestRight", "weapon": "machine_gun", "joint": "Torso", "pos": [1.5985, 0.897, -1.8515] }
  ],

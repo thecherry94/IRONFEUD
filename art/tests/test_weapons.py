@@ -1,9 +1,3 @@
-"""Weapon models (plan Task 13): written first, not implemented yet. Remove the skip when art/weapons/__init__.py exists
-(specs, build, export, attach, BUDGET)."""
-import unittest
-
-raise unittest.SkipTest("weapon models: plan Task 13 in progress, art/weapons is not implemented yet")
-
 import os
 import tempfile
 import unittest

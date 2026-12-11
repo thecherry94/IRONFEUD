@@ -637,7 +637,7 @@ public sealed class MechChassis
 
         RightArmMount = new Vector3(0.43f, 1.65f, -1.74f), // the cannon rides high on the gun arm, outboard of the elbow
         LeftArmMount = new Vector3(-0.39f, 1.09f, -1.83f), // the laser rides on top of the forearm, outboard
-        TorsoMount = new Vector3(-1.83f, 3.78f, 0.52f), // the rack on the left shoulder, balancing the gun
+        TorsoMount = new Vector3(-1.45f, 3.95f, -0.25f), // the rack high on the left of the back, balancing the gun
         PointDefenseMount = new Vector3(0f, 2.2f, 0.9f),
 
         ChestMountLeft = new Vector3(-1.39f, 0.78f, -1.61f),

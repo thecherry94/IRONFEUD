@@ -12,6 +12,7 @@ from mathutils import Vector
 
 from mechkit import greebles, masks, prims
 
+import weapons
 from chassis import harrow_kit as kit
 
 MODEL = "Harrow"
@@ -60,12 +61,9 @@ def build(rig):
         rig.asymmetric.update({n + "_core", "plate_" + n})
     rig.asymmetric.add("fist")
 
-    # Weapons sit on the chassis' mounts (MechChassis.HarrowBody): the game fires from there.
-    kit.cannon(rig, "R", tuple(rig.mounts[0].location + Vector((0, 0.9, 0))), calibre=0.5, length=5.4)
-    kit.heavy_laser(rig, "L", tuple(rig.mounts[1].location + Vector((0, -1.1, 0.75))))
-    kit.rack(rig, (-2.1, -0.6, 4.35), section="TorsoLeft", tilt=0.35, size=(2.3, 2.1, 1.4), mount_dx=0.5)
-    kit.chest_guns(rig, tuple(rig.mounts[3].location), tuple(rig.mounts[4].location))
-    rig.asymmetric.update({"wpn_rack", "wpn_rack_mount", "wpn_chest_laser", "wpn_chest_mg_a", "wpn_chest_mg_b"})
+    # The loadout's weapon models on their mounts (MechChassis.HarrowBody), for review and validation only: the game
+    # attaches the same models itself (assets/weapons).
+    weapons.attach(rig)
 
     detail(rig)
 

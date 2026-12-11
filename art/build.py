@@ -7,6 +7,8 @@
   --tile PATH     write only the line-up silhouette tile (used by review for the other chassis)
   --keep-blend    save art/out/<chassis>[_<variant>]/<chassis>.blend to look at in Blender
 
+Weapon models:  ... art/build.py -- weapon [all | <id> ...]   ->  assets/weapons/<id>.glb
+
 Exit codes: 0 ok, 1 error, 3 validation failed.
 """
 import argparse
@@ -24,6 +26,14 @@ sys.path.insert(0, ART)
 def main(argv):
     import bpy
     from mechkit import blockout, export, finish, masks, review, rig as rigmod, validate
+
+    if argv and argv[0] == "weapon":
+        import weapons
+        ids = sorted(weapons.specs()) if argv[1:] in ([], ["all"]) else argv[1:]
+        for wid in ids:
+            path = weapons.export(wid, os.path.join(ROOT, "assets", "weapons", wid + ".glb"))
+            print(f"EXPORT {os.path.relpath(path, ROOT)} ({os.path.getsize(path) // 1024} KiB)")
+        return 0
 
     p = argparse.ArgumentParser(prog="build.py")
     p.add_argument("chassis")
@@ -52,6 +62,8 @@ def main(argv):
     module.build(rig)
     for part in rig.parts:
         # A part may ask for a plain finish (inner bodies under armour plates: no bevel, no wear inset).
+        if part.get("finish") == "done":  # weapon models arrive finished
+            continue
         plain = part.get("finish") == "plain"
         finish.finish(part, bevel=0.0 if plain else getattr(module, "BEVEL", 0.015),
                       wear_inset=0.0 if plain else getattr(module, "WEAR_INSET", 0.05),
@@ -90,7 +102,7 @@ def main(argv):
         print(f"EXPORT {os.path.relpath(path, ROOT)} ({os.path.getsize(path) // 1024} KiB)")
     if a.review:
         t2 = time.time()
-        roster = sorted(f[:-5] for f in os.listdir(os.path.join(ART, "rigdata")) if f.endswith(".json"))
+        roster = sorted(f[:-5] for f in os.listdir(os.path.join(ART, "rigdata")) if f.endswith(".json") and f != "weapons.json")
         files = review.sheets(rig, out, others=roster)
         print(f"REVIEW {os.path.relpath(out, ROOT)}/ ({', '.join(sorted(files))}) in {time.time() - t2:.1f} s")
     rig.apply_pose(a.pose)
