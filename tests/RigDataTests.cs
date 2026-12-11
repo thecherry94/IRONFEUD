@@ -67,7 +67,7 @@ public class RigDataTests
     public void Build_EveryPose_HasEveryJoint_AndTheEightSections()
     {
         var d = Harrow();
-        string[] poses = { "stand", "walk_l", "walk_r", "run_l", "run_r", "twist_l", "twist_r", "aim_up", "aim_down", "crouch" };
+        string[] poses = { "stand", "walk_l", "walk_r", "run_l", "run_r", "ankle_up", "ankle_down", "knee_folded", "twist_l", "twist_r", "aim_up", "aim_down", "crouch" };
         Assert.Equal(poses.OrderBy(n => n), d.Poses.Keys.OrderBy(n => n));
         foreach (var p in d.Poses.Values)
         {
@@ -120,6 +120,33 @@ public class RigDataTests
         Assert.True(Pos(d, "stand", "Head").Z < Pos(d, "stand", "Torso").Z, "head should be forward (-Z) of the torso");
         Assert.True(Pos(d, "walk_l", "AnkleL").Y > Pos(d, "walk_l", "AnkleR").Y, "walk_l: the left foot is the lifted one");
         Assert.True(Pos(d, "walk_r", "AnkleR").Y > Pos(d, "walk_r", "AnkleL").Y, "walk_r: the right foot is the lifted one");
+    }
+
+    [Fact]
+    public void Build_LegExtremes_BendTheAnkleBothWays_AndFoldTheKnee()
+    {
+        // Philipp saw the shin cut into the foot while walking; the standing and mid-swing poses never showed it.
+        var d = Harrow();
+        // The ankle's pitch against its shin, per leg; (highest, lowest) of the two legs.
+        (float Up, float Down) Ankle(string pose)
+        {
+            float up = float.MinValue, down = float.MaxValue;
+            foreach (string s in new[] { "L", "R" })
+            {
+                var rel = Quaternion.Normalize(Quaternion.Conjugate(d.Poses[pose].Joints["Knee" + s].Rot) * d.Poses[pose].Joints["Ankle" + s].Rot);
+                float a = 2f * MathF.Atan2(rel.X, rel.W);
+                up = MathF.Max(up, a);
+                down = MathF.Min(down, a);
+            }
+            return (up, down);
+        }
+        // Harrow stands deep in its knees, with the ankle already 0.70 rad up against the shin; its limit is 0.8.
+        float stand = Ankle("stand").Up;
+        Assert.True(Ankle("ankle_up").Up > stand + 0.05f, $"ankle_up {Ankle("ankle_up").Up:0.00} vs standing {stand:0.00}");
+        Assert.True(Ankle("ankle_down").Down < stand - 0.15f, $"ankle_down {Ankle("ankle_down").Down:0.00} vs standing {stand:0.00}");
+        float Knee(string pose) => Vector3.Distance(d.Poses[pose].Joints["HipL"].Pos, d.Poses[pose].Joints["AnkleL"].Pos);
+        float shortest = MathF.Min(Knee("knee_folded"), Vector3.Distance(d.Poses["knee_folded"].Joints["HipR"].Pos, d.Poses["knee_folded"].Joints["AnkleR"].Pos));
+        Assert.True(shortest < Knee("stand") - 0.5f, "knee_folded should bring an ankle well closer to its hip than standing does");
     }
 
     [Fact]

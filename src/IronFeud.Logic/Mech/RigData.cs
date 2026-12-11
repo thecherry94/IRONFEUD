@@ -52,7 +52,10 @@ public static class RigDataExporter
     private const float H = 1f / 120f;
 
     /// <summary>The pose names, in file order.</summary>
-    public static readonly string[] PoseNames = { "stand", "walk_l", "walk_r", "run_l", "run_r", "twist_l", "twist_r", "aim_up", "aim_down", "crouch" };
+    public static readonly string[] PoseNames =
+    {
+        "stand", "walk_l", "walk_r", "run_l", "run_r", "ankle_up", "ankle_down", "knee_folded", "twist_l", "twist_r", "aim_up", "aim_down", "crouch",
+    };
 
     public static RigData Build(MechChassis c)
     {
@@ -104,6 +107,11 @@ public static class RigDataExporter
         d.Poses["walk_r"] = walkR;
         d.Poses["run_l"] = runL;
         d.Poses["run_r"] = runR;
+        // The joints at their limits while walking and running: where a shin cuts into a foot or a calf into a thigh.
+        var (ankleUp, ankleDown, kneeFolded) = LegExtremes(c);
+        d.Poses["ankle_up"] = ankleUp;
+        d.Poses["ankle_down"] = ankleDown;
+        d.Poses["knee_folded"] = kneeFolded;
         d.Poses["twist_l"] = Held(c, new MechInput { TwistTarget = c.TwistMax + c.ArmYawMax });
         d.Poses["twist_r"] = Held(c, new MechInput { TwistTarget = -c.TwistMax - c.ArmYawMax });
         d.Poses["aim_up"] = Held(c, new MechInput { AimTarget = c.AimMax + c.ArmPitchMax });
@@ -142,6 +150,34 @@ public static class RigDataExporter
             }
         }
         return (best[0] ?? Capture(loco), best[1] ?? Capture(loco));
+    }
+
+    /// <summary>
+    /// Over a walk and a run on flat ground: the foot pitched furthest up and furthest down against the shin, and the
+    /// knee folded furthest (any leg).
+    /// </summary>
+    private static (RigPose AnkleUp, RigPose AnkleDown, RigPose KneeFolded) LegExtremes(MechChassis c)
+    {
+        RigPose? up = null, down = null, folded = null;
+        float most = float.MinValue, least = float.MaxValue, fold = float.MinValue;
+        foreach (float throttle in new[] { 0.5f, 1f })
+        {
+            var loco = new MechLocomotion(c);
+            var input = new MechInput { Throttle = throttle };
+            for (int i = 0; i < 12 * 120; i++)
+            {
+                loco.Step(input, H);
+                if (i < 6 * 120) continue;
+                foreach (var lp in loco.Pose.Legs)
+                {
+                    float ankle = 2f * MathF.Atan2(lp.Ankle.X, lp.Ankle.W), knee = -lp.Angles.Knee;
+                    if (ankle > most) { most = ankle; up = Capture(loco); }
+                    if (ankle < least) { least = ankle; down = Capture(loco); }
+                    if (knee > fold) { fold = knee; folded = Capture(loco); }
+                }
+            }
+        }
+        return (up!, down!, folded!);
     }
 
     /// <summary>The lowest the hips get while crossing No Man's Land (trenches and craters), seed 1.</summary>

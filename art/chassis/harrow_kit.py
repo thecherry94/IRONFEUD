@@ -13,7 +13,7 @@ from mechkit import armour, finish, masks, prims
 def put(rig, joint, section, name, obj, at=(0, 0, 0), rot=(0, 0, 0), paint=None):
     """Places an object in a joint's frame and registers it as a part. Machinery (drums, rings) and weapon masses
     are bare metal unless told otherwise; everything else is base paint."""
-    if paint is None and (name.startswith("wpn_") or name.endswith(("_drum", "_ring")) or name in ("trunnion",)):
+    if paint is None and (name.startswith("wpn_") or name.endswith(("_drum", "_ring", "_ball")) or name in ("trunnion",)):
         paint = "metal"
     if paint:
         masks.paint(obj, paint)
@@ -71,33 +71,45 @@ def barrel(radius, length, name, segments=14):
     return b
 
 
-def plantigrade_legs(rig, thigh=(1.9, 2.0), knee=(1.5, 1.6), shin_top=(1.4, 1.5), shin_bottom=(1.9, 2.3), foot_width=2.3,
+def plantigrade_legs(rig, thigh=(1.9, 2.0), knee=(1.45, 1.0), shin_top=(1.35, 1.0), shin_bottom=(1.8, 1.75), foot_width=2.3,
                      hip_radius=0.95):
-    """Massive legs: a thigh as thick as an arm housing, a shin that flares to the ankle, a slab foot with a toe slope."""
+    """Massive legs: a thigh as thick as an arm housing, a shin that flares toward the ankle, a slab foot.
+
+    Every joint carries something round about its axis (hip and knee drums, an ankle ball), and the armoured segments
+    stop short of the joints: a segment that reaches past a joint cuts into its neighbour as soon as the joint turns
+    (the shin went through the foot in the first version).
+    """
     l1 = rig.child_offset("HipL", "KneeL").length
     l2 = rig.child_offset("KneeL", "AnkleL").length
     foot = rig.data["foot"]
     toe, heel, h = foot["toe"], foot["heel"], foot["ankleHeight"]
 
-    both(rig, "HipL", "LegLeft", "hip_drum", lambda: prims.drum(hip_radius, thigh[0] + 0.5, 12, "hip"))
-    plated(rig, "HipL", "LegLeft", "thigh", prims.tapered_box(knee, thigh, l1 - 0.2, "thigh", top_offset=(0, 0.1), chamfer=0.14),
-           at=(0, 0, -l1 + 0.1), cuts=[("z", (l1 - 0.2) * 0.55)], mirror=True)
-    both(rig, "KneeL", "LegLeft", "knee_drum", lambda: prims.drum(0.72, knee[0] + 0.35, 12, "knee"))
+    both(rig, "HipL", "LegLeft", "hip_drum", lambda: prims.drum(hip_radius, thigh[0] + 1.0, 12, "hip"))  # long enough to socket into the pelvis
+    # Thigh: from under the hip drum to 0.65 m above the knee joint; both taper toward the knee and keep to its front, so the leg can fold
+    # without the calf driving into the back of the thigh.
+    plated(rig, "HipL", "LegLeft", "thigh", prims.tapered_box(knee, thigh, l1 - 0.95, "thigh", top_offset=(0, -0.3), chamfer=0.14),
+           at=(0, 0.35, -l1 + 0.65), cuts=[("z", (l1 - 0.95) * 0.55)], mirror=True)
+    both(rig, "KneeL", "LegLeft", "knee_drum", lambda: prims.drum(0.74, knee[0] + 0.35, 12, "knee"))
     both(rig, "KneeL", "LegLeft", "knee_cap",
-         lambda: prims.profile_x([(0.3, -0.9), (1.0, -0.6), (1.15, 0.3), (0.7, 0.9), (0.2, 0.7)], knee[0] * 0.8, "cap", chamfer=0.07), paint="pattern")
-    plated(rig, "KneeL", "LegLeft", "shin", prims.tapered_box(shin_bottom, shin_top, l2 - 0.5, "shin", top_offset=(0, 0.1), chamfer=0.14),
-           at=(0, 0, -l2 + 0.25), cuts=[("z", (l2 - 0.5) * 0.4)], mirror=True)
-    both(rig, "AnkleL", "LegLeft", "ankle_drum", lambda: prims.drum(0.6, shin_bottom[0] * 0.75, 10, "ankle"))
+         lambda: prims.profile_x([(0.45, -0.75), (1.0, -0.5), (1.12, 0.25), (0.75, 0.7), (0.45, 0.55)], knee[0] * 0.8, "cap", chamfer=0.07),
+         paint="pattern")
+    # Shin: from 0.55 m under the knee joint to 1.05 m above the ankle, then a neck down onto the ankle ball.
+    plated(rig, "KneeL", "LegLeft", "shin", prims.tapered_box(shin_bottom, shin_top, l2 - 1.6, "shin", top_offset=(0, 0.4), chamfer=0.14),
+           at=(0, 0, -l2 + 1.05), cuts=[("z", (l2 - 1.6) * 0.4)], mirror=True)
+    both(rig, "KneeL", "LegLeft", "ankle_neck", lambda: prims.tapered_box((0.9, 0.9), (1.2, 1.25), 0.9, "neck", chamfer=0.08),
+         at=(0, 0, -l2 + 0.3), paint="metal")
+    both(rig, "AnkleL", "LegLeft", "ankle_ball", lambda: prims.ball(0.62, "ankle"), paint="metal")
+    # Foot: its top sits below the ankle ball, so the shin clears it however the foot pitches and rolls.
     plated(rig, "AnkleL", "LegLeft", "foot",
-           prims.profile_x([(-heel, -h), (toe, -h), (toe, -h + 0.38), (toe - 0.75, -h + 0.9), (0.9, 0.12), (-0.8, 0.12),
-                            (-heel, -h + 0.55)], foot_width, "foot", chamfer=0.09), cuts=[("y", 0.6)], mirror=True)
+           prims.profile_x([(-heel, -h), (toe, -h), (toe, -h + 0.32), (toe - 0.7, -h + 0.5), (0.6, -0.28), (-0.4, -0.28),
+                            (-heel, -h + 0.34)], foot_width, "foot", chamfer=0.08), cuts=[("y", 0.6)], mirror=True)
 
 
 def pelvis(rig, width, depth=2.2, height=1.5):
     plated(rig, "Pelvis", "None", "pelvis",
            prims.profile_x([(-depth / 2, -0.3), (depth / 2 - 0.3, -0.75), (depth / 2, 0.1), (depth / 2 - 0.3, height - 0.75),
                             (-depth / 2 + 0.2, height - 0.75), (-depth / 2, 0.3)], width, "pelvis", chamfer=0.12),
-           cuts=[("x", -0.8), ("x", 0.8)])
+           cuts=[("x", 0.0)])
     # The twist ring must reach from the pelvis into the torso's underside: a ring that stops short reads as a torso
     # floating over its hips.
     reach = rig.child_offset("TorsoBase", "Torso").z

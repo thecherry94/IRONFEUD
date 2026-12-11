@@ -54,11 +54,16 @@ def measure(rig):
     return {"height": hi.z, "width": hi.x - lo.x, "depth": hi.y - lo.y, "stance": stance, "legs_share": hip / hi.z}
 
 
+GROWTH = 0.12  # metres a standing overlap may deepen in a pose before it counts as clipping
+
+
 def _trees(parts):
+    """Per part, in the current pose: (BVH, world bounds, sample points: its vertices and face centres)."""
     out = {}
     for p in parts:
         bm = _bm(p, world=True)
-        out[p.name] = (BVHTree.FromBMesh(bm, epsilon=0.0), _world_bounds([p]))
+        points = [v.co.copy() for v in bm.verts] + [f.calc_center_median() for f in bm.faces]
+        out[p.name] = (BVHTree.FromBMesh(bm, epsilon=0.0), _world_bounds([p]), points)
         bm.free()
     return out
 
@@ -67,15 +72,60 @@ def _boxes_apart(a, b):
     return any(a[0][i] > b[1][i] or b[0][i] > a[1][i] for i in range(3))
 
 
-def _intersections(parts):
+# Odd directions: rays along axes graze box faces and edges. Three of them, because one ray through an edge between
+# two triangles can count that crossing twice and call an outside point inside.
+_RAYS = [Vector(d).normalized() for d in ((0.5377, 0.3181, 0.7807), (-0.6113, 0.7421, -0.2749), (0.2233, -0.8651, -0.4491))]
+
+
+def _inside(point, tree):
+    """Whether a point lies inside the closed mesh behind `tree`: a ray from it crosses the surface an odd number of
+    times (majority of three rays). The sign of the nearest face's normal is not enough: near an edge it reports
+    points outside as inside."""
+    votes = 0
+    for ray in _RAYS:
+        crossings, origin = 0, point
+        for _ in range(24):
+            loc, _, _, _ = tree.ray_cast(origin, ray)
+            if loc is None:
+                break
+            crossings += 1
+            origin = loc + ray * 1e-4
+        votes += crossings % 2
+    return votes >= 2
+
+
+def _depth(points, tree, bounds):
+    """How far the deepest of the points lies inside the closed mesh behind `tree` (0 if none is inside)."""
+    lo, hi = bounds
+    deepest = 0.0
+    for p in points:
+        if not (lo.x <= p.x <= hi.x and lo.y <= p.y <= hi.y and lo.z <= p.z <= hi.z):
+            continue
+        loc, _, _, dist = tree.find_nearest(p)
+        if loc is not None and dist > deepest and _inside(p, tree):
+            deepest = dist
+    return deepest
+
+
+def penetration(a, b):
+    """How deep two parts cut into each other in the current pose, in metres: the deepest vertex or face centre of
+    either inside the other."""
+    trees = _trees([a, b])
+    (ta, ba, pa), (tb, bb, pb) = trees[a.name], trees[b.name]
+    if _boxes_apart(ba, bb):
+        return 0.0
+    return max(_depth(pa, tb, bb), _depth(pb, ta, ba))
+
+
+def _intersections(parts, trees=None):
     """Names of part pairs on different joints whose surfaces intersect in the current pose."""
-    trees = _trees(parts)
+    trees = trees or _trees(parts)
     hits = set()
     for i, a in enumerate(parts):
         for b in parts[i + 1:]:
             if a.parent is b.parent:
                 continue
-            (ta, ba), (tb, bb) = trees[a.name], trees[b.name]
+            (ta, ba, _), (tb, bb, _) = trees[a.name], trees[b.name]
             if _boxes_apart(ba, bb):
                 continue
             if ta.overlap(tb):
@@ -127,19 +177,40 @@ def floating(rig, gap=0.03):
 
 
 def clipping(rig):
-    """Pairs that intersect in a pose but not while standing: (pose, pair). Standing overlaps are the author's design
-    (a drum in its socket) and visible in the clay sheet; what a pose adds is clipping."""
+    """Clipping in motion, as (pose, pair, metres deeper or None), checked in every solver pose:
+
+    - a pair that is clear while standing and intersects in a pose (None);
+    - a pair that overlaps while standing by design (a drum in its socket, a shin over its ankle) and cuts more than
+      GROWTH deeper in a pose. Standing overlap alone is the author's choice and shows in the clay sheet.
+    """
     was = rig.pose
     rig.apply_pose("stand")
     parts = [p for p in rig.parts if not p.name.endswith("__wreck")]
-    standing = _intersections(parts)
+    trees = _trees(parts)
+    standing = _intersections(parts, trees)
+    by_name = {p.name: p for p in parts}
+
+    def depth(pair, trees):
+        a, b = sorted(pair)
+        return max(_depth(trees[a][2], trees[b][0], trees[b][1]), _depth(trees[b][2], trees[a][0], trees[a][1]))
+
+    at_rest = {pair: depth(pair, trees) for pair in standing if pair not in rig.allow_clip}
     found = []
     for pose in rig.data["poses"]:
         if pose == "stand":
             continue
         rig.apply_pose(pose)
-        for pair in sorted(_intersections(parts) - standing - rig.allow_clip, key=sorted):
-            found.append((pose, pair))
+        trees = _trees(parts)
+        now = _intersections(parts, trees)
+        for pair in sorted(now - standing - rig.allow_clip, key=sorted):
+            found.append((pose, pair, None))
+        for pair in sorted(at_rest, key=sorted):
+            a, b = sorted(pair)
+            if _boxes_apart(trees[a][1], trees[b][1]):
+                continue
+            deeper = depth(pair, trees) - at_rest[pair]
+            if deeper > GROWTH:
+                found.append((pose, pair, deeper))
     rig.apply_pose(was or "stand")
     return found
 
@@ -287,8 +358,9 @@ def run(rig, envelope=None, budget=80000, hit_thresholds=None):
     if not fails:  # the geometric checks below assume well-formed parts
         for group in floating(rig):
             add("connected", f"{', '.join(sorted(group)[:4])}{' ...' if len(group) > 4 else ''} ({len(group)} parts) touch nothing else")
-        for pose, pair in clipping(rig):
-            add("clip", f"{' x '.join(sorted(pair))} intersect in pose {pose}")
+        for pose, pair, deeper in clipping(rig):
+            what = "intersect" if deeper is None else f"cut {deeper:.2f} m deeper"
+            add("clip", f"{' x '.join(sorted(pair))} {what} in pose {pose}")
         if envelope:
             got = measure(rig)
             for key, (lo, hi) in envelope.items():

@@ -22,8 +22,8 @@ BEVEL_SEGMENTS = 1  # a single 45 degree bevel per edge: 71 parts must fit 80,00
 
 
 def build(rig):
-    kit.plantigrade_legs(rig, thigh=(1.8, 1.9), shin_bottom=(1.8, 2.2))
-    kit.pelvis(rig, width=4.4)
+    kit.plantigrade_legs(rig, thigh=(1.8, 1.9))
+    kit.pelvis(rig, width=1.7)  # between the hips, not over them: a thigh must be free to swing up
     put, plated, P = kit.put, kit.plated, prims.profile_x
 
     # The chest: three armoured blocks, the damage model made visible (centre torso, a side torso either side).
@@ -39,27 +39,30 @@ def build(rig):
         paint="metal")
     put(rig, "Head", "Cockpit", "canopy", P([(-0.5, -0.35), (0.6, -0.3), (0.35, 0.35), (-0.5, 0.5)], 1.3, "canopy", chamfer=0.06), paint="glass")
 
-    # Left: an ordinary arm with a fist. Right: a gun mount. Each side is its own design, so nothing here is mirrored.
-    plated(rig, "ShoulderL", "ArmLeft", "shoulder",
-           P([(-1.2, -0.8), (1.1, -0.8), (1.35, 0.2), (0.9, 1.0), (-0.9, 1.0), (-1.35, 0.2)], 1.7, "shoulder", chamfer=0.13), at=(-0.35, 0, 0))
-    plated(rig, "ShoulderL", "ArmLeft", "upper_arm", prims.tapered_box((1.15, 1.3), (1.05, 1.2), 1.6, "upper", chamfer=0.1), at=(-0.45, 0, -2.1))
+    # Shoulders: a faceted ball housing centred on each shoulder joint. Being round about the joint, it can turn with
+    # the arm (aim, arm yaw, the springs) without cutting deeper into the torso side it is socketed in.
+    # Left: an ordinary arm with a fist. Right: the gun arm. Each side is its own design, so nothing is mirrored.
+    plated(rig, "ShoulderL", "ArmLeft", "shoulder", prims.chamfer_box((1.9, 1.9, 1.9), 0.55, "shoulder"), at=(-0.3, 0, 0), gap=0.06)
+    plated(rig, "ShoulderL", "ArmLeft", "upper_arm", prims.tapered_box((1.1, 1.25), (1.0, 1.15), 1.05, "upper", chamfer=0.1), at=(-0.45, 0, -1.75))
+    put(rig, "ElbowL", "ArmLeft", "elbow_drum", prims.drum(0.55, 1.35, 12, "elbow"), at=(-0.45, 0, 0))
     plated(rig, "ElbowL", "ArmLeft", "forearm",
-           P([(-0.8, -0.7), (1.9, -0.6), (2.0, 0.3), (1.6, 0.9), (-0.6, 0.9), (-0.9, 0.2)], 1.3, "forearm", chamfer=0.12), at=(-0.45, 0, 0),
-           cuts=[("y", 0.6)])
+           P([(0.35, -0.65), (1.9, -0.6), (2.0, 0.3), (1.6, 0.85), (0.35, 0.85)], 1.3, "forearm", chamfer=0.12), at=(-0.45, 0, 0),
+           cuts=[("y", 1.1)])
     put(rig, "ElbowL", "ArmLeft", "fist", prims.chamfer_box((1.2, 1.1, 1.2), 0.18, "fist"), at=(-0.45, 2.5, -0.05), paint="metal")
 
-    plated(rig, "ShoulderR", "ArmRight", "shoulder",
-           P([(-2.0, -1.1), (1.7, -1.1), (2.3, 0.1), (1.6, 1.45), (-1.5, 1.6), (-2.3, 0.5)], 2.5, "shoulder", chamfer=0.16), at=(0.55, 0, 0.2),
-           paint="pattern", cuts=[("x", 0.0), ("y", 0.0)])
-    plated(rig, "ShoulderR", "ArmRight", "upper_arm", prims.tapered_box((1.3, 1.6), (1.25, 1.5), 1.2, "upper", chamfer=0.1), at=(0.7, 0, -1.9))
+    plated(rig, "ShoulderR", "ArmRight", "shoulder", prims.chamfer_box((2.5, 2.5, 2.5), 0.85, "shoulder"), at=(0.6, 0, 0.1),
+           paint="pattern", gap=0.06)
+    plated(rig, "ShoulderR", "ArmRight", "upper_arm", prims.tapered_box((1.25, 1.5), (1.2, 1.4), 0.75, "upper", chamfer=0.1), at=(0.55, 0, -1.75))
+    put(rig, "ElbowR", "ArmRight", "elbow_drum", prims.drum(0.62, 1.5, 12, "elbow"), at=(0.5, 0, 0))
+    # The gun cradle rises from the elbow in front of the shoulder ball and carries the gun housing high.
+    put(rig, "ElbowR", "ArmRight", "cradle", P([(0.3, -0.5), (1.5, -0.4), (2.3, 0.9), (2.3, 1.2), (1.2, 1.2), (0.3, 0.4)], 1.2, "cradle", chamfer=0.1),
+        at=(0.5, 0, 0), paint="metal")
     plated(rig, "ElbowR", "ArmRight", "forearm",
-           P([(-1.6, 0.6), (2.6, 0.75), (2.9, 1.6), (2.4, 2.75), (-1.2, 2.75), (-1.9, 1.6)], 1.6, "forearm", chamfer=0.14), at=(0.5, 0, 0),
-           cuts=[("y", 0.4), ("y", 1.7)])
-    put(rig, "ElbowR", "ArmRight", "cradle", prims.tapered_box((1.1, 1.4), (1.4, 1.9), 0.9, "cradle", chamfer=0.1), at=(0.5, 0.3, -0.2),
-        paint="metal")
+           P([(1.15, 1.1), (3.0, 1.1), (3.2, 1.75), (2.8, 2.55), (1.15, 2.55)], 1.5, "forearm", chamfer=0.14), at=(0.5, 0, 0),
+           cuts=[("y", 2.1)])
     for n in ("shoulder", "upper_arm", "forearm"):
         rig.asymmetric.update({n + "_core", "plate_" + n})
-    rig.asymmetric.add("fist")
+    rig.asymmetric.update({"fist", "cradle", "elbow_drum"})
 
     # The loadout's weapon models on their mounts (MechChassis.HarrowBody), for review and validation only: the game
     # attaches the same models itself (assets/weapons).

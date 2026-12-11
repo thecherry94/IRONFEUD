@@ -137,3 +137,10 @@ class MorePrims(unittest.TestCase):
         p = prims.profile_x([(0, 0), (2, 0), (2, 2), (0, 2)], 3.0, "p", taper=0.5)
         outer = [v.co for v in p.data.vertices if abs(v.co.x) > 1.4]
         self.assertLess(max(c.z for c in outer) - min(c.z for c in outer), 1.01)  # the ends are half as tall
+
+    def test_ball_is_round(self):
+        b = prims.ball(0.5, "b")
+        d = dims(b)
+        for axis in range(3):
+            self.assertAlmostEqual(d[axis], 1.0, delta=0.08)
+        self.assertGreater(self.volume(b), 0.4)

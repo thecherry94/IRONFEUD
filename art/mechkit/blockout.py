@@ -23,13 +23,26 @@ def box(name, lo, hi):
     return obj
 
 
-def _segment(rig, joint, child, section, name, thickness):
-    """A box from a joint down to its child joint, in the joint's frame (segments hang along local -Z)."""
+def _segment(rig, joint, child, section, name, thickness, knuckle=True):
+    """A box from a joint toward its child joint, in the joint's frame (segments hang along local -Z).
+
+    It stops short of the child joint, where a knuckle block on the child bridges the gap: the next segment can then
+    swing without cutting through this one (validate's clipping check measures exactly that).
+    """
     end = rig.child_offset(joint, child)
     t = thickness / 2
-    lo = Vector((min(0, end.x) - t, min(0, end.y) - t, min(0, end.z)))
-    hi = Vector((max(0, end.x) + t, max(0, end.y) + t, max(0, end.z)))
-    return rig.part(joint, section, name, box(name, lo, hi), space="local")
+    short = end.normalized() * (0.42 * thickness) if knuckle else Vector()
+    tip = end - short
+    start = short  # and starts a little below its own joint, so a folding knee does not drive it into its parent
+    lo = Vector((min(start.x, tip.x) - t, min(start.y, tip.y) - t, min(start.z, tip.z)))
+    hi = Vector((max(start.x, tip.x) + t, max(start.y, tip.y) + t, max(start.z, tip.z)))
+    part = rig.part(joint, section, name, box(name, lo, hi), space="local")
+    if knuckle:
+        k = 0.5 * thickness
+        # A ball on the joint: however the child turns, the ball looks the same from the parent and never cuts deeper.
+        from . import prims
+        rig.part(child, section, name + "_knuckle", prims.ball(k, name + "_knuckle"), space="local")
+    return part
 
 
 def build_blocks(rig):
@@ -58,7 +71,7 @@ def build_blocks(rig):
             _segment(rig, "Knee" + side, "Ankle" + side, leg, "shin", 0.85 * limb)
         w = 0.3 * foot["toe"]
         rig.part("Ankle" + side, leg, "foot",
-                 box("foot", (-w, -foot["heel"], -foot["ankleHeight"]), (w, foot["toe"], 0.1 * s)), space="local")
+                 box("foot", (-w, -foot["heel"], -foot["ankleHeight"]), (w, foot["toe"], -0.3 * foot["ankleHeight"])), space="local")
 
         arm = rigmod.side_section("Arm", side)
         _segment(rig, "Shoulder" + side, "Elbow" + side, arm, "upper_arm", 0.8 * limb)
@@ -77,6 +90,15 @@ def build_blocks(rig):
     rig.part("Torso", "TorsoLeft", "side", box("side_l", (-inner, -0.85 * depth, 0), (-centre, 0.85 * depth, top)), space="local")
     rig.part("Torso", "TorsoRight", "side", box("side_r", (centre, -0.85 * depth, 0), (inner, 0.85 * depth, top)), space="local")
     rig.part("Head", "Cockpit", "cockpit", box("cockpit", (-0.35 * s, -0.4 * s, -0.3 * s), (0.35 * s, 0.5 * s, 0.3 * s)), space="local")
+    # Square limb blocks meet behind a folding knee or elbow; a designed chassis tapers there, the stand-in may clip.
+    for side in ("L", "R"):
+        leg = rigmod.side_section("Leg", side)
+        chain = ["Hip", "Knee", "Hock", "Ankle"] if digi else ["Hip", "Knee", "Ankle"]
+        names = {"Hip": "thigh", "Knee": "shin", "Hock": "cannon_bone"}
+        for a, b in zip(chain, chain[1:]):
+            if b in names:
+                rig.allow_clip.add(frozenset((f"{a}{side}__{leg}__{names[a]}", f"{b}{side}__{leg}__{names[b]}")))
+
     # A neck block from the chest to wherever this body carries its cockpit, so the cockpit never floats.
     lo = Vector((min(-0.3 * s, head.x - 0.3 * s), min(0.0, head.y - 0.2 * s), min(0.5 * s, head.z - 0.3 * s)))
     hi = Vector((max(0.3 * s, head.x + 0.3 * s), max(0.3 * s, head.y), max(top, head.z)))

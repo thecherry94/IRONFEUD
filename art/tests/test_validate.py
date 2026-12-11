@@ -120,6 +120,33 @@ class Validate(unittest.TestCase):
         after = " ".join(f.detail for f in validate.run(self.rig))
         self.assertNotIn("ElbowL__ArmLeft__spike x Torso__Torso__centre", after)
 
+    def test_parts_that_touch_while_standing_must_not_cut_deeper_in_motion(self):
+        # Philipp saw a shin cut through a foot while walking. The two already overlapped while standing, so the
+        # "new intersections only" rule let it through. A block carried by the forearm that sits a little way into the chest
+        # while standing and swings far into it when the arms pitch:
+        centre = self.part("Torso__Torso__centre")
+        front = max((centre.matrix_world @ Vector(c)).y for c in centre.bound_box)
+        shoulder = self.rig.joints["ShoulderL"].matrix_world.translation
+        block = prims.chamfer_box((0.5, 0.5, 0.5), 0.0, "tab")
+        block.location = (0.0, front - 0.2 + 0.25, shoulder.z - 1.0)  # 20 cm in (the chest face leans a little)
+        finish.finish(self.rig.part("ElbowL", "ArmLeft", "tab", block))
+        self.rig.asymmetric.add("tab")
+        got = [f for f in validate.run(self.rig) if "tab" in f.detail]
+        self.assertTrue(got)
+        self.assertEqual({f.check for f in got}, {"clip"})
+        self.assertRegex(" ".join(f.detail for f in got), r"ElbowL__ArmLeft__tab x Torso__Torso__centre cut 0\.\d+ m deeper in pose aim_")
+
+    def test_penetration_depth(self):
+        a = prims.chamfer_box((1, 1, 1), 0.0, "a")
+        b = prims.chamfer_box((1, 1, 1), 0.0, "b")
+        b.location = (0.8, 0, 0)  # 20 cm into each other
+        import bpy
+        bpy.context.view_layer.update()
+        self.assertAlmostEqual(validate.penetration(a, b), 0.2, delta=0.02)
+        b.location = (1.5, 0, 0)
+        bpy.context.view_layer.update()
+        self.assertEqual(validate.penetration(a, b), 0.0)
+
     def test_floating_group_of_parts(self):
         # Philipp spotted a torso hanging 25 cm above its twist ring in the first blockout. Every part must touch the
         # rest of the machine while it stands.

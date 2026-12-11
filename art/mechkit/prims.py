@@ -97,3 +97,10 @@ def profile_x(profile, width, name, chamfer=0.0, taper=1.0):
             bm.faces.new((a[i], b[i], b[j], a[j]))
     _chamfer(bm, chamfer)
     return _object(name, bm)
+
+
+def ball(radius, name, subdivisions=2):
+    """A ball joint: looks the same however the part it carries turns (ankles pitch, roll and yaw on rough ground)."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=radius)
+    return _object(name, bm)
