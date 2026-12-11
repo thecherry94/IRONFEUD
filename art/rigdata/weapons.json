@@ -1,0 +1,17 @@
+{
+ "arc_missiles": { "kind": "Missile", "length": 1.6, "caliber": 0.7, "barrels": 10, "guided": true },
+ "autocannon": { "kind": "Projectile", "length": 2.6, "caliber": 0.12, "barrels": 2, "guided": false },
+ "cannon": { "kind": "Projectile", "length": 3.4, "caliber": 0.26, "barrels": 1, "guided": false },
+ "flamethrower": { "kind": "Beam", "length": 1.3, "caliber": 0.8, "barrels": 1, "guided": false },
+ "heavy_cannon": { "kind": "Projectile", "length": 3.9, "caliber": 0.38, "barrels": 1, "guided": false },
+ "heavy_laser": { "kind": "Beam", "length": 2, "caliber": 1.4, "barrels": 3, "guided": false },
+ "incendiary_cannon": { "kind": "Projectile", "length": 2.6, "caliber": 0.12, "barrels": 2, "guided": false },
+ "laser": { "kind": "Beam", "length": 1.5, "caliber": 1, "barrels": 3, "guided": false },
+ "machine_gun": { "kind": "Projectile", "length": 1.6, "caliber": 0.08, "barrels": 2, "guided": false },
+ "particle_cannon": { "kind": "Projectile", "length": 2.4, "caliber": 0.42, "barrels": 1, "guided": false },
+ "pulse_laser": { "kind": "Beam", "length": 1.1, "caliber": 0.6, "barrels": 1, "guided": false },
+ "rocket_pod": { "kind": "Missile", "length": 1.2, "caliber": 0.5, "barrels": 6, "guided": false },
+ "siege_cannon": { "kind": "Projectile", "length": 4.6, "caliber": 0.55, "barrels": 1, "guided": false },
+ "small_laser": { "kind": "Beam", "length": 1, "caliber": 0.6, "barrels": 1, "guided": false },
+ "strike_rack": { "kind": "Missile", "length": 1.4, "caliber": 0.6, "barrels": 10, "guided": false }
+}

@@ -167,11 +167,33 @@ public class RigDataTests
         Assert.True(expected == File.ReadAllText(path), $"art/rigdata/{FileName(model)} is stale against MechChassis ({model}): {hint}");
     }
 
+    [Fact]
+    public void WeaponsJson_ListsEveryWeaponWithItsSize()
+    {
+        string json = RigDataExporter.WeaponsToJson();
+        Assert.Contains("\"heavy_cannon\": { \"kind\": \"Projectile\", \"length\": 3.9, \"caliber\": 0.38, \"barrels\": 1, \"guided\": false }", json);
+        Assert.Contains("\"arc_missiles\": { \"kind\": \"Missile\", \"length\": 1.6, \"caliber\": 0.7, \"barrels\": 10, \"guided\": true }", json);
+        // Every weapon a chassis mounts is in the file.
+        foreach (var model in Models)
+            foreach (var mount in RigDataExporter.Build(MechChassis.Design(model)).Mounts)
+                Assert.Contains($"\"{mount.Weapon}\": {{", json);
+        Assert.Equal(json, RigDataExporter.WeaponsToJson());
+    }
+
+    [Fact]
+    public void CommittedWeaponsJson_IsCurrent()
+    {
+        string path = Path.Combine(RigDataDir(), "weapons.json");
+        Assert.True(File.Exists(path) && File.ReadAllText(path) == RigDataExporter.WeaponsToJson(),
+            "art/rigdata/weapons.json is stale against WeaponSpec: run IRONFEUD_RIGEXPORT=1 dotnet test tests/ --filter RigData");
+    }
+
     [RigExportFact]
     public void WriteRigData()
     {
         string dir = RigDataDir();
         Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "weapons.json"), RigDataExporter.WeaponsToJson());
         foreach (var model in Models)
             File.WriteAllText(Path.Combine(dir, FileName(model)), RigDataExporter.ToJson(RigDataExporter.Build(MechChassis.Design(model))));
     }

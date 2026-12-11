@@ -217,6 +217,23 @@ public static class RigDataExporter
         return p;
     }
 
+    /// <summary>
+    /// Every weapon's size for the weapon models (art/rigdata/weapons.json), at the medium reference size: a model
+    /// runs from its mount along the barrel for <c>length</c> metres, where the simulation puts the muzzle. On a
+    /// chassis it is scaled with the chassis, like the muzzle offset.
+    /// </summary>
+    public static string WeaponsToJson()
+    {
+        var specs = new List<Weapons.WeaponSpec>();
+        foreach (var f in typeof(Weapons.WeaponSpec).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+            if (f.GetValue(null) is Weapons.WeaponSpec spec) specs.Add(spec);
+        specs.Sort((a, b) => string.CompareOrdinal(WeaponId(a.Name), WeaponId(b.Name)));
+        var sb = new StringBuilder("{\n");
+        Lines(sb, specs, w => $" \"{WeaponId(w.Name)}\": {{ \"kind\": \"{w.Kind}\", \"length\": {N(w.Length)}, \"caliber\": {N(w.Caliber)}, " +
+                              $"\"barrels\": {w.Barrels}, \"guided\": {(w.Guided ? "true" : "false")} }}");
+        return sb.Append("}\n").ToString();
+    }
+
     // ---------- JSON (written by hand: stable order, 4 decimals, one joint per line) ----------
 
     public static string ToJson(RigData d)
