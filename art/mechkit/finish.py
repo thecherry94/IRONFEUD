@@ -112,7 +112,8 @@ def mirror_x(rig, part):
                 fixed[i] = by_vert[mesh.loops[i].vertex_index]
         mesh.normals_split_custom_set(fixed)
     obj = bpy.data.objects.new("twin", mesh)
-    if "paint" in part:
-        obj["paint"] = part["paint"]
+    for key in ("paint", "finish"):
+        if key in part:
+            obj[key] = part[key]
     bpy.context.scene.collection.objects.link(obj)
     return rig.part(twin_joint, twin_section, name, obj, wreck=wreck, space="local")

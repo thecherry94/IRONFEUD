@@ -51,7 +51,10 @@ def main(argv):
     rig = rigmod.load(module.MODEL, getattr(module, "RIG_OVERRIDES", None))
     module.build(rig)
     for part in rig.parts:
-        finish.finish(part, bevel=getattr(module, "BEVEL", 0.015), wear_inset=getattr(module, "WEAR_INSET", 0.05))
+        # A part may ask for a plain finish (inner bodies under armour plates: no bevel, no wear inset).
+        plain = part.get("finish") == "plain"
+        finish.finish(part, bevel=0.0 if plain else getattr(module, "BEVEL", 0.015),
+                      wear_inset=0.0 if plain else getattr(module, "WEAR_INSET", 0.05))
         masks.bake(part)
     print(f"BUILD {tag}: {len(rig.parts)} parts in {time.time() - t0:.1f} s")
 

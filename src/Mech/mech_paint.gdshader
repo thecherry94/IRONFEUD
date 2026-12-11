@@ -10,7 +10,7 @@ render_mode blend_mix, cull_back, diffuse_burley, specular_schlick_ggx;
 
 uniform vec3 base_color : source_color = vec3(0.36, 0.40, 0.35);
 uniform vec3 pattern_color : source_color = vec3(0.77, 0.42, 0.17);
-uniform vec3 metal_color : source_color = vec3(0.16, 0.165, 0.175);
+uniform vec3 metal_color : source_color = vec3(0.27, 0.275, 0.29);
 uniform vec3 worn_color : source_color = vec3(0.52, 0.51, 0.49);
 uniform vec3 grime_color : source_color = vec3(0.20, 0.165, 0.13);
 uniform vec3 glass_color : source_color = vec3(0.03, 0.07, 0.09);

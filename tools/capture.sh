@@ -46,6 +46,12 @@ shot() { # shot <frames> <game args...>: records, leaves the frames in $tmp
 shot 60 --lineup --select="$lineup" --camera=orbit --orbit=0.6,1.3,30   # orbit = heading, angle from vertical, distance
 cp "$(ls "$tmp"/f*.png | tail -1)" "$dir/lineup.png"
 
+# Close-ups for judging surfaces: front and rear three-quarter.
+shot 45 --lineup --select="$lineup" --camera=orbit --orbit=0.6,1.25,14
+cp "$(ls "$tmp"/f*.png | tail -1)" "$dir/close-front.png"
+shot 45 --lineup --select="$lineup" --camera=orbit --orbit=3.9,1.2,14
+cp "$(ls "$tmp"/f*.png | tail -1)" "$dir/close-rear.png"
+
 # Parade: the cycle ramps from a stand to top speed over 12 s; eight stills from 2 s to 16 s.
 shot 480 --parade --map=flat --select="$lane" --camera=orbit --orbit=0.9,1.3,30
 stills=()

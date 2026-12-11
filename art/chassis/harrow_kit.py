@@ -7,7 +7,7 @@ import math
 
 from mathutils import Vector
 
-from mechkit import finish, masks, prims
+from mechkit import armour, finish, masks, prims
 
 
 def put(rig, joint, section, name, obj, at=(0, 0, 0), rot=(0, 0, 0), paint=None):
@@ -26,6 +26,35 @@ def both(rig, joint, section, name, make, at=(0, 0, 0), rot=(0, 0, 0), paint=Non
     """A left-side part and its right-side twin. `joint` is the left joint ('KneeL'), `section` e.g. 'LegLeft'."""
     left = put(rig, joint, section, name, make(), at, rot, paint)
     return left, finish.mirror_x(rig, left)
+
+
+def plated(rig, joint, section, name, mass, at=(0, 0, 0), rot=(0, 0, 0), paint="base", cuts=(), gap=0.05, thickness=0.08,
+           mirror=False):
+    """An armoured mass: the mass itself becomes the dark inner body (<name>_core) and its faces become separate
+    plates (plate_<name>) with seams between them. `cuts` add panel lines, in the mass's own space (see
+    armour.panelise). With mirror=True (left joints) the right-side twins are made too."""
+    mass.location = at
+    mass.rotation_euler = rot
+    import bpy
+    bpy.context.view_layer.update()
+    plates = armour.panelise(mass, gap=gap, thickness=thickness, cuts=cuts)
+    masks.paint(mass, "metal")
+    mass["finish"] = "plain"  # hidden under the plates except in the seams
+    masks.paint(plates, paint)
+    core = rig.part(joint, section, name + "_core", mass, space="local")
+    skin = rig.part(joint, section, "plate_" + name, plates, space="local")
+    if mirror:
+        finish.mirror_x(rig, core)
+        finish.mirror_x(rig, skin)
+    return core, skin
+
+
+def allow(rig, a, b):
+    """Lets every part whose name contains `a` overlap every part whose name contains `b` (see Rig.allow_clip)."""
+    for x in rig.parts:
+        for y in rig.parts:
+            if x is not y and a in x.name and b in y.name:
+                rig.allow_clip.add(frozenset((x.name, y.name)))
 
 
 def pair_on_centre(rig, joint, name, make, x, at_yz=(0, 0), rot=(0, 0, 0), sections=("TorsoLeft", "TorsoRight")):
@@ -51,23 +80,24 @@ def plantigrade_legs(rig, thigh=(1.9, 2.0), knee=(1.5, 1.6), shin_top=(1.4, 1.5)
     toe, heel, h = foot["toe"], foot["heel"], foot["ankleHeight"]
 
     both(rig, "HipL", "LegLeft", "hip_drum", lambda: prims.drum(hip_radius, thigh[0] + 0.5, 16, "hip"))
-    both(rig, "HipL", "LegLeft", "thigh",
-         lambda: prims.tapered_box(knee, thigh, l1 - 0.2, "thigh", top_offset=(0, 0.1), chamfer=0.14), at=(0, 0, -l1 + 0.1))
+    plated(rig, "HipL", "LegLeft", "thigh", prims.tapered_box(knee, thigh, l1 - 0.2, "thigh", top_offset=(0, 0.1), chamfer=0.14),
+           at=(0, 0, -l1 + 0.1), cuts=[("z", (l1 - 0.2) * 0.55)], mirror=True)
     both(rig, "KneeL", "LegLeft", "knee_drum", lambda: prims.drum(0.72, knee[0] + 0.35, 14, "knee"))
     both(rig, "KneeL", "LegLeft", "knee_cap",
          lambda: prims.profile_x([(0.3, -0.9), (1.0, -0.6), (1.15, 0.3), (0.7, 0.9), (0.2, 0.7)], knee[0] * 0.8, "cap", chamfer=0.07), paint="pattern")
-    both(rig, "KneeL", "LegLeft", "shin",
-         lambda: prims.tapered_box(shin_bottom, shin_top, l2 - 0.5, "shin", top_offset=(0, 0.1), chamfer=0.14), at=(0, 0, -l2 + 0.25))
+    plated(rig, "KneeL", "LegLeft", "shin", prims.tapered_box(shin_bottom, shin_top, l2 - 0.5, "shin", top_offset=(0, 0.1), chamfer=0.14),
+           at=(0, 0, -l2 + 0.25), cuts=[("z", (l2 - 0.5) * 0.4)], mirror=True)
     both(rig, "AnkleL", "LegLeft", "ankle_drum", lambda: prims.drum(0.6, shin_bottom[0] * 0.75, 14, "ankle"))
-    both(rig, "AnkleL", "LegLeft", "foot",
-         lambda: prims.profile_x([(-heel, -h), (toe, -h), (toe, -h + 0.38), (toe - 0.75, -h + 0.9), (0.9, 0.12), (-0.8, 0.12),
-                                  (-heel, -h + 0.55)], foot_width, "foot", chamfer=0.09))
+    plated(rig, "AnkleL", "LegLeft", "foot",
+           prims.profile_x([(-heel, -h), (toe, -h), (toe, -h + 0.38), (toe - 0.75, -h + 0.9), (0.9, 0.12), (-0.8, 0.12),
+                            (-heel, -h + 0.55)], foot_width, "foot", chamfer=0.09), cuts=[("y", 0.6)], mirror=True)
 
 
 def pelvis(rig, width, depth=2.2, height=1.5):
-    put(rig, "Pelvis", "None", "pelvis",
-        prims.profile_x([(-depth / 2, -0.3), (depth / 2 - 0.3, -0.75), (depth / 2, 0.1), (depth / 2 - 0.3, height - 0.75),
-                         (-depth / 2 + 0.2, height - 0.75), (-depth / 2, 0.3)], width, "pelvis", chamfer=0.12))
+    plated(rig, "Pelvis", "None", "pelvis",
+           prims.profile_x([(-depth / 2, -0.3), (depth / 2 - 0.3, -0.75), (depth / 2, 0.1), (depth / 2 - 0.3, height - 0.75),
+                            (-depth / 2 + 0.2, height - 0.75), (-depth / 2, 0.3)], width, "pelvis", chamfer=0.12),
+           cuts=[("x", -0.8), ("x", 0.8)])
     # The twist ring must reach from the pelvis into the torso's underside: a ring that stops short reads as a torso
     # floating over its hips.
     reach = rig.child_offset("TorsoBase", "Torso").z
