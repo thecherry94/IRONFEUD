@@ -61,7 +61,13 @@ def main(argv):
         return 0
 
     t1 = time.time()
-    failures = validate.run(rig)
+    # A designed chassis (ENVELOPE = True in its script) must fit its class envelope; block stand-ins are exempt.
+    envelope = None
+    if getattr(module, "ENVELOPE", False):
+        import json
+        with open(os.path.join(ART, "envelopes.json"), encoding="utf-8") as f:
+            envelope = json.load(f)[rig.data["class"]]
+    failures = validate.run(rig, envelope=envelope)
     for f in failures:
         print(f"VALIDATE FAIL {f.check}: {f.detail}")
     fit = validate.hit_fit(rig)
