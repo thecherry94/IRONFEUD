@@ -126,6 +126,15 @@ public sealed class MechChassis
     /// <summary>Gait arm swing multiplier (weapon pods on a hull barely swing).</summary>
     public float ArmSwing = 1f;
 
+    /// <summary>
+    /// How much of the gait reaches the upper body, per design (1 = the medium reference): the torso's counter-swing
+    /// and roll with each step, the hips' shift over the stance leg, and the kick each footfall sends into the arm
+    /// springs. A long gun arm or a tall torso turns the same angles into metres at the muzzle, so a gun platform
+    /// carries itself steadier than a brawler. Unlike <see cref="Sway"/> and <see cref="Bob"/> (live feel dials the
+    /// view overwrites every tick) these belong to the chassis.
+    /// </summary>
+    public float TorsoSwing = 1f, HipSway = 1f, ArmKick = 1f;
+
     /// <summary>How much rough ground ahead slows the mech (1 = fully; lights are nimble and keep their speed).</summary>
     public float RoughGroundCaution = 1f;
 
@@ -360,6 +369,7 @@ public sealed class MechChassis
         switch (cls)
         {
             case ChassisClass.Light:
+                c.Steadier(0.8f, 0.9f, 0.8f);
                 // Small, leggy and very fast: quick turns and twist, thin armour. Legs 10 % longer relative to the body.
                 c.Scaled(0.72f);
                 c.L1 *= 1.1f;
@@ -381,6 +391,7 @@ public sealed class MechChassis
                 c.CollapseTime = 1.1f;
                 break;
             case ChassisClass.Medium:
+                c.Steadier(0.7f, 0.8f, 0.7f);
                 // Quick to reposition, and one hard-hitting gun.
                 c.SetSpeed(22f, rev: 6f, accel: 6f, decel: 10f, omega: 1.1f, omegaAccel: 3f, twistRate: 2f, aimRate: 1.2f);
                 c.RoughGroundCaution = 0.8f;
@@ -392,6 +403,7 @@ public sealed class MechChassis
                 c.JumpHeat = 0.12f;
                 break;
             case ChassisClass.Heavy:
+                c.Steadier(0.55f, 0.7f, 0.5f);
                 // Bigger and tougher, a ponderous run.
                 c.Scaled(1.15f);
                 c.SetSpeed(16.5f, rev: 4.5f, accel: 4f, decel: 7f, omega: 0.8f, omegaAccel: 2f, twistRate: 1.5f, aimRate: 1f);
@@ -401,6 +413,7 @@ public sealed class MechChassis
                 c.CollapseTime = 1.7f;
                 break;
             case ChassisClass.Assault:
+                c.Steadier(0.5f, 0.65f, 0.45f);
                 // The wall: never quite breaks into a run, heaviest armour.
                 c.Scaled(1.3f);
                 c.SetSpeed(11f, rev: 3.5f, accel: 2.8f, decel: 5f, omega: 0.6f, omegaAccel: 1.5f, twistRate: 1.2f, aimRate: 0.9f);
@@ -615,7 +628,12 @@ public sealed class MechChassis
         ElbowOffset = new Vector3(0.435f, -1.83f, 0f),
         AimOriginY = 1.3f,
         HeadOffset = new Vector3(-0.83f, 2.65f, -1.17f), // the cockpit sits left of centre, away from the gun arm
-        ArmSwing = 0.7f,
+        // A gun platform: it carries the cannon a little steadier than its class. With the reference values the taller
+        // torso and long gun arm swayed the shoulders 0.76 m and swung the gun arm 23 degrees per step.
+        ArmSwing = 0.3f,
+        TorsoSwing = 0.9f,
+        HipSway = 0.85f,
+        ArmKick = 0.8f,
 
         RightArmMount = new Vector3(0.43f, 1.65f, -1.74f), // the cannon rides high on the gun arm, outboard of the elbow
         LeftArmMount = new Vector3(-0.39f, 1.09f, -1.83f), // the laser rides on top of the forearm, outboard
@@ -754,6 +772,18 @@ public sealed class MechChassis
             Hardpoint.ChestLeft => ChestMountLeft - new Vector3(step, 0f, 0f),
             _ => ChestMountRight + new Vector3(step, 0f, 0f),
         };
+    }
+
+    /// <summary>
+    /// The class's share of the reference upper-body motion (see <see cref="TorsoSwing"/>), on top of the body's own:
+    /// the heavier the machine, the steadier it carries itself. The reference values (all 1) read as "a drunk man
+    /// walking home" on every class: 11 degrees of torso counter-swing and 19-26 degrees of arm swing per step.
+    /// </summary>
+    private void Steadier(float torsoSwing, float hipSway, float armKick)
+    {
+        TorsoSwing *= torsoSwing;
+        HipSway *= hipSway;
+        ArmKick *= armKick;
     }
 
     private void SetArmour(float torso, float arm, float legs, float cockpit)

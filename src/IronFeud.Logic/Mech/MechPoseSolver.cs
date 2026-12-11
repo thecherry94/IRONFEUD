@@ -24,7 +24,7 @@ public static class MechPoseSolver
         // Pelvis: lateral sway toward the stance leg (+ = left), bob lowest just after footfall, counter-yaw.
         // Side-to-side sway is a walking thing; at a running cadence it reads as a waddle, so it fades with the run.
         float s = t.Scale, run = gait.Run, walkSway = 1f - 0.75f * run;
-        float swayLeft = 0.32f * s * t.Sway * g * walkSway * cs;
+        float swayLeft = 0.32f * s * t.Sway * t.HipSway * g * walkSway * cs;
         Vector3 sway = MathUtil.RotateY(new Vector3(-swayLeft, 0f, 0f), body.Psi);
         // Running: the bounce grows and its low point moves to mid-stance (leg compression), high in the flight phase;
         // the hips ride higher (straighter legs) and the body leans into the run.

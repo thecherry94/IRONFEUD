@@ -143,7 +143,7 @@ public sealed class MechLocomotion
         {
             Fly(input, h);
             foreach (var f in Footfalls)
-                Secondary.ApplyFootfall(f, Gait.Legs[f.Leg].Side, Body.V, Chassis.Scale);
+                Secondary.ApplyFootfall(f, Gait.Legs[f.Leg].Side, Body.V, Chassis.Scale, Chassis.TorsoSwing, Chassis.ArmKick);
             Secondary.Step(Body, Gait, Chassis, h);
             Solve();
             return;
@@ -158,7 +158,7 @@ public sealed class MechLocomotion
         Gait.Step(Body, Chassis, h, Footfalls);
         FollowGround(h);
         foreach (var f in Footfalls)
-            Secondary.ApplyFootfall(f, Gait.Legs[f.Leg].Side, Body.V, Chassis.Scale);
+            Secondary.ApplyFootfall(f, Gait.Legs[f.Leg].Side, Body.V, Chassis.Scale, Chassis.TorsoSwing, Chassis.ArmKick);
         Secondary.Step(Body, Gait, Chassis, h);
         Solve();
     }

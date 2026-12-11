@@ -28,10 +28,12 @@ public sealed class SecondaryMotion
         _rng = new DeterministicRng(seed);
         float k = 1f / MathF.Sqrt(size);
         BounceY = new Spring(3.0f * k, 0.22f);
-        TorsoYaw = new Spring(1.4f * k, 0.35f);
+        // Damped well past the others: the stride drives this one near its own frequency (a walking assault swung
+        // its torso 17 degrees at 0.35), and a lightly damped arm keeps swinging like a pendulum between steps.
+        TorsoYaw = new Spring(1.4f * k, 0.55f);
         TorsoRoll = new Spring(1.5f * k, 0.30f);
         TorsoPitch = new Spring(1.7f * k, 0.28f);
-        Arms = new[] { new Spring(1.1f * k, 0.25f), new Spring(1.1f * k, 0.25f) };
+        Arms = new[] { new Spring(1.1f * k, 0.4f), new Spring(1.1f * k, 0.4f) };
         Elbows = new[] { new Spring(2.3f * k, 0.18f), new Spring(2.3f * k, 0.18f) };
     }
 
@@ -44,14 +46,15 @@ public sealed class SecondaryMotion
 
         // The walking torso swings with the stride; the swing fades into the run like the hip sway, because at a
         // running cadence (1.5-2 Hz) it drove this 1.4 Hz spring at resonance: ±7° of torso yaw on a running medium.
-        TorsoYaw.Step(0.13f * t.Sway * g * c0 * (1f - 0.75f * gait.Run), h);
-        TorsoRoll.Step(-0.05f * t.Sway * g * cs + 0.18f * body.Omega * spF, h);
+        TorsoYaw.Step(0.13f * t.Sway * t.TorsoSwing * g * c0 * (1f - 0.75f * gait.Run), h);
+        TorsoRoll.Step(-0.05f * t.Sway * t.TorsoSwing * g * cs + 0.18f * body.Omega * spF, h);
         // Lean against acceleration, capped: at genre speeds (10 m/s² braking) the prototype's 0.06·acc pitched the
         // torso by over 30° and the spring rocked it like a pendulum on every hill.
         float accLean = MathUtil.Clamp(0.06f * body.Acc, -0.1f, 0.1f);
         TorsoPitch.Step(0.05f + 0.02f * t.Bob * g * MathF.Cos(MathUtil.Tau * (2f * p - 0.1f)) - accLean, h);
-        Arms[0].Step(0.14f * t.ArmSwing * t.Sway * g * c0, h);
-        Arms[1].Step(-0.14f * t.ArmSwing * t.Sway * g * c0, h);
+        // Arms swing against the stride. 0.14 (the prototype's) read as a strolling man's arms on a war machine.
+        Arms[0].Step(0.1f * t.ArmSwing * t.Sway * g * c0, h);
+        Arms[1].Step(-0.1f * t.ArmSwing * t.Sway * g * c0, h);
         Elbows[0].Step(0f, h);
         Elbows[1].Step(0f, h);
         BounceY.Step(0f, h);
@@ -86,16 +89,18 @@ public sealed class SecondaryMotion
     public float RandomSigned() => _rng.NextFloat() - 0.5f;
 
     /// <summary>The "weight": kick every spring when a foot lands. <paramref name="scale"/> = chassis scale (the bounce is in metres).</summary>
-    public void ApplyFootfall(in Footfall f, int side, float v, float scale = 1f)
+    /// <param name="torsoSwing">The chassis' <see cref="MechChassis.TorsoSwing"/>: scales the roll kick.</param>
+    /// <param name="armKick">The chassis' <see cref="MechChassis.ArmKick"/>: scales the kick into the arm springs.</param>
+    public void ApplyFootfall(in Footfall f, int side, float v, float scale = 1f, float torsoSwing = 1f, float armKick = 1f)
     {
         float k = f.Strength;
         BounceY.V -= 2.4f * scale * k;
         TorsoPitch.V += 0.55f * k * (v < 0f ? -1f : 1f);
-        TorsoRoll.V += -side * 0.35f * k;
-        Arms[0].V += 0.8f * k;
-        Arms[1].V += 0.8f * k;
-        Elbows[0].V += 1.6f * k * _rng.Range(0.7f, 1.3f);
-        Elbows[1].V += 1.6f * k * _rng.Range(0.7f, 1.3f);
+        TorsoRoll.V += -side * 0.35f * k * torsoSwing;
+        Arms[0].V += 0.8f * k * armKick;
+        Arms[1].V += 0.8f * k * armKick;
+        Elbows[0].V += 1.6f * k * armKick * _rng.Range(0.7f, 1.3f);
+        Elbows[1].V += 1.6f * k * armKick * _rng.Range(0.7f, 1.3f);
         AddTrauma(0.55f * k);
     }
 
