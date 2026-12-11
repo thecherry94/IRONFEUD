@@ -4,6 +4,7 @@
   --pose NAME     leave the scene in this pose (default stand)
   --review        write review sheets to art/out/<chassis>[_<variant>]/
   --export        write assets/mechs/<chassis>.glb
+  --tile PATH     write only the line-up silhouette tile (used by review for the other chassis)
   --keep-blend    save art/out/<chassis>[_<variant>]/<chassis>.blend to look at in Blender
 
 Exit codes: 0 ok, 1 error, 3 validation failed.
@@ -22,7 +23,7 @@ sys.path.insert(0, ART)
 
 def main(argv):
     import bpy
-    from mechkit import export, finish, rig as rigmod, validate
+    from mechkit import blockout, export, finish, review, rig as rigmod, validate
 
     p = argparse.ArgumentParser(prog="build.py")
     p.add_argument("chassis")
@@ -31,11 +32,19 @@ def main(argv):
     p.add_argument("--review", action="store_true")
     p.add_argument("--export", action="store_true")
     p.add_argument("--keep-blend", action="store_true")
+    p.add_argument("--tile", help="write only this chassis' line-up silhouette tile to this path")
+    p.add_argument("--no-validate", action="store_true")
     a = p.parse_args(argv)
 
     t0 = time.time()
     tag = a.chassis + (f"_{a.variant}" if a.variant else "")
-    module = importlib.import_module(f"chassis.{tag}")
+    if os.path.exists(os.path.join(ART, "chassis", tag + ".py")):
+        module = importlib.import_module(f"chassis.{tag}")
+    elif os.path.exists(os.path.join(ART, "rigdata", a.chassis + ".json")) and not a.variant:
+        # Not modelled yet: the block stand-in from its rig data.
+        module = type("Blocks", (), {"MODEL": a.chassis, "build": staticmethod(blockout.build_blocks)})
+    else:
+        raise SystemExit(f"no chassis script art/chassis/{tag}.py and no rig data for '{a.chassis}'")
     out = os.path.join(ART, "out", tag)
 
     rigmod.reset_scene()
@@ -44,6 +53,12 @@ def main(argv):
     for part in rig.parts:
         finish.finish(part, bevel=getattr(module, "BEVEL", 0.015))
     print(f"BUILD {tag}: {len(rig.parts)} parts in {time.time() - t0:.1f} s")
+
+    if a.tile:
+        review.lineup_tile(rig, a.tile)
+        return 0
+    if a.no_validate:
+        return 0
 
     t1 = time.time()
     failures = validate.run(rig)
@@ -63,6 +78,11 @@ def main(argv):
             raise SystemExit("--export is for the chassis itself, not a variant")
         path = export.write_glb(rig, os.path.join(ROOT, "assets", "mechs", a.chassis + ".glb"))
         print(f"EXPORT {os.path.relpath(path, ROOT)} ({os.path.getsize(path) // 1024} KiB)")
+    if a.review:
+        t2 = time.time()
+        roster = sorted(f[:-5] for f in os.listdir(os.path.join(ART, "rigdata")) if f.endswith(".json"))
+        files = review.sheets(rig, out, others=roster)
+        print(f"REVIEW {os.path.relpath(out, ROOT)}/ ({', '.join(sorted(files))}) in {time.time() - t2:.1f} s")
     rig.apply_pose(a.pose)
     if a.keep_blend:
         os.makedirs(out, exist_ok=True)
