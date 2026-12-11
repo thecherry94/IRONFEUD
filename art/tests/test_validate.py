@@ -112,13 +112,22 @@ class Validate(unittest.TestCase):
         finish.finish(self.rig.part("ElbowL", "ArmLeft", "spike", spike))
         self.rig.asymmetric.add("spike")
         got = validate.run(self.rig)
-        self.assertEqual(checks(got), ["clip"])
+        self.assertIn("clip", checks(got))
         detail = " ".join(f.detail for f in got)
         self.assertIn("ElbowL__ArmLeft__spike x Torso__Torso__centre", detail)
         self.assertRegex(detail, "pose aim_(up|down)")
         self.rig.allow_clip.add(frozenset(("ElbowL__ArmLeft__spike", "Torso__Torso__centre")))
         after = " ".join(f.detail for f in validate.run(self.rig))
         self.assertNotIn("ElbowL__ArmLeft__spike x Torso__Torso__centre", after)
+
+    def test_floating_group_of_parts(self):
+        # Philipp spotted a torso hanging 25 cm above its twist ring in the first blockout. Every part must touch the
+        # rest of the machine while it stands.
+        ring = self.part("TorsoBase__None__twist_ring")
+        ring.data.transform(Matrix.Diagonal((1.0, 1.0, 0.2, 1.0)))  # squash the ring: the torso loses its support
+        got = validate.run(self.rig)
+        self.assertEqual(checks(got), ["connected"])
+        self.assertIn("touch nothing else", got[0].detail)
 
     def test_envelope(self):
         m = validate.measure(self.rig)

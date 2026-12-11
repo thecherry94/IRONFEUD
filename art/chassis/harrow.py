@@ -29,6 +29,8 @@ def build(rig):
     kit.pair_on_centre(rig, "Torso", "side",
                        lambda s: P([(-1.35, 0.35), (1.15, 0.35), (1.6, 1.3), (1.45, 2.7), (0.5, 3.3), (-1.2, 3.3), (-1.6, 2.3)],
                                    1.6, "side", chamfer=0.14), x=2.05)
+    # The waist: the torso's underside steps down onto the twist ring instead of ending in a flat plate above it.
+    put(rig, "Torso", "Torso", "waist", prims.tapered_box((1.9, 2.4), (3.4, 3.1), 0.45, "waist", chamfer=0.1), at=(0, -0.05, -0.4))
     put(rig, "Head", "Cockpit", "canopy", P([(-0.5, -0.35), (0.6, -0.3), (0.35, 0.35), (-0.5, 0.5)], 1.3, "canopy", chamfer=0.06))
     rig.allow_clip.add(frozenset(("Head__Cockpit__canopy", "Torso__Torso__centre")))
     rig.allow_clip.add(frozenset(("Head__Cockpit__canopy", "Torso__TorsoLeft__side")))
@@ -57,5 +59,5 @@ def build(rig):
     kit.cannon(rig, "R", tuple(rig.mounts[0].location + Vector((0, 0.9, 0))), calibre=0.5, length=5.4)
     kit.heavy_laser(rig, "L", tuple(rig.mounts[1].location + Vector((0, -1.1, 0.75))))
     kit.rack(rig, (-2.1, -0.6, 4.35), section="TorsoLeft", tilt=0.35, size=(2.3, 2.1, 1.4), mount_dx=0.5)
-    kit.chest_guns(rig, (-1.6, 1.85, 0.9), (1.6, 1.85, 0.9))
+    kit.chest_guns(rig, tuple(rig.mounts[3].location), tuple(rig.mounts[4].location))
     rig.asymmetric.update({"wpn_rack", "wpn_rack_mount", "wpn_chest_laser", "wpn_chest_mg_a", "wpn_chest_mg_b"})

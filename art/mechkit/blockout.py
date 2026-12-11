@@ -44,7 +44,9 @@ def build_blocks(rig):
     limb = 0.3 * thigh
 
     rig.part("Pelvis", "None", "pelvis", box("pelvis", (-hip_x, -0.6 * s, -0.5 * s), (hip_x, 0.6 * s, 0.5 * s)), space="local")
-    rig.part("TorsoBase", "None", "twist_ring", box("ring", (-0.7 * s, -0.7 * s, -0.15 * s), (0.7 * s, 0.7 * s, 0.25 * s)), space="local")
+    # Every block must touch the rest (validate's "connected" check): the ring reaches up into the torso blocks.
+    waist = rig.child_offset("TorsoBase", "Torso").z
+    rig.part("TorsoBase", "None", "twist_ring", box("ring", (-0.7 * s, -0.7 * s, -0.15 * s), (0.7 * s, 0.7 * s, waist + 0.1 * s)), space="local")
 
     for side in ("L", "R"):
         leg = rigmod.side_section("Leg", side)
@@ -60,7 +62,9 @@ def build_blocks(rig):
 
         arm = rigmod.side_section("Arm", side)
         _segment(rig, "Shoulder" + side, "Elbow" + side, arm, "upper_arm", 0.8 * limb)
-        reach = max((abs(m["pos"][2]) for m in d["mounts"] if m["joint"] == "Elbow" + side), default=1.6 * s)
+        rig.part("Shoulder" + side, arm, "shoulder",
+                 box("shoulder", (-0.9 * limb, -0.4 * limb, -0.4 * limb), (0.9 * limb, 0.4 * limb, 0.4 * limb)), space="local")
+        reach = max((abs(m["pos"][2]) for m in d["mounts"] if m["joint"].startswith("Elbow")), default=1.6 * s)
         rig.part("Elbow" + side, arm, "forearm",
                  box("forearm", (-0.45 * limb, -0.4 * limb, -0.45 * limb), (0.45 * limb, reach, 0.45 * limb)), space="local")
 
@@ -72,7 +76,12 @@ def build_blocks(rig):
     rig.part("Torso", "Torso", "centre", box("centre", (-centre, -depth, -0.2 * s), (centre, depth, top)), space="local")
     rig.part("Torso", "TorsoLeft", "side", box("side_l", (-inner, -0.85 * depth, 0), (-centre, 0.85 * depth, top)), space="local")
     rig.part("Torso", "TorsoRight", "side", box("side_r", (centre, -0.85 * depth, 0), (inner, 0.85 * depth, top)), space="local")
-    rig.part("Head", "Cockpit", "cockpit", box("cockpit", (-0.35 * s, -0.1 * s, -0.3 * s), (0.35 * s, 0.5 * s, 0.3 * s)), space="local")
+    rig.part("Head", "Cockpit", "cockpit", box("cockpit", (-0.35 * s, -0.4 * s, -0.3 * s), (0.35 * s, 0.5 * s, 0.3 * s)), space="local")
+    # A neck block from the chest to wherever this body carries its cockpit, so the cockpit never floats.
+    lo = Vector((min(-0.3 * s, head.x - 0.3 * s), min(0.0, head.y - 0.2 * s), min(0.5 * s, head.z - 0.3 * s)))
+    hi = Vector((max(0.3 * s, head.x + 0.3 * s), max(0.3 * s, head.y), max(top, head.z)))
+    rig.part("Torso", "Torso", "neck", box("neck", lo, hi), space="local")
+    rig.allow_clip.add(frozenset(("Head__Cockpit__cockpit", "Torso__Torso__neck")))
     # The cockpit block is sunk into the centre torso and nods with the aim: by design.
     rig.allow_clip.add(frozenset(("Head__Cockpit__cockpit", "Torso__Torso__centre")))
     return rig

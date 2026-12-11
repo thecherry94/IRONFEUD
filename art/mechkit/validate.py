@@ -1,6 +1,6 @@
 """Hard checks on a built chassis. Everything measurable is asserted here; a failure fails the build.
 
-Checks: name, identity, joint_has_parts, mount_anchor, degenerate, loose, normals, symmetry, triangles, clip,
+Checks: name, identity, joint_has_parts, mount_anchor, degenerate, loose, normals, symmetry, triangles, connected, clip,
 envelope (when an envelope is given), hit_fit (when thresholds are given).
 """
 import re
@@ -80,6 +80,49 @@ def _intersections(parts):
             if ta.overlap(tb):
                 hits.add(frozenset((a.name, b.name)))
     return hits
+
+
+def floating(rig, gap=0.03):
+    """Groups of parts that touch nothing else while standing: a torso hanging over its hips, a plate in mid-air.
+
+    Two parts are joined when their surfaces intersect, or come within `gap`, or one lies inside the other's bounds.
+    Returns the part names of every group except the largest (the machine itself).
+    """
+    rig.apply_pose("stand")
+    parts = [p for p in rig.parts if not p.name.endswith("__wreck")]
+    trees = _trees(parts)
+    grown = {}
+    for p in parts:
+        bm = _bm(p, world=True)
+        centre = sum((v.co for v in bm.verts), Vector()) / max(1, len(bm.verts))
+        for v in bm.verts:  # a slightly inflated copy, so parts that merely touch count as joined
+            d = v.co - centre
+            v.co += d.normalized() * gap if d.length > 1e-9 else d
+        grown[p.name] = BVHTree.FromBMesh(bm, epsilon=0.0)
+        bm.free()
+    parent = {p.name: p.name for p in parts}
+
+    def find(n):
+        while parent[n] != n:
+            parent[n] = parent[parent[n]]
+            n = parent[n]
+        return n
+
+    def inside(a, b):
+        return all(b[0][i] - gap <= a[0][i] and a[1][i] <= b[1][i] + gap for i in range(3))
+
+    for i, a in enumerate(parts):
+        for b in parts[i + 1:]:
+            ba, bb = trees[a.name][1], trees[b.name][1]
+            if any(ba[0][k] - gap > bb[1][k] or bb[0][k] - gap > ba[1][k] for k in range(3)):
+                continue
+            if inside(ba, bb) or inside(bb, ba) or grown[a.name].overlap(grown[b.name]):
+                parent[find(a.name)] = find(b.name)
+    groups = {}
+    for p in parts:
+        groups.setdefault(find(p.name), []).append(p.name)
+    ordered = sorted(groups.values(), key=len, reverse=True)
+    return ordered[1:]
 
 
 def clipping(rig):
@@ -241,6 +284,8 @@ def run(rig, envelope=None, budget=80000, hit_thresholds=None):
             add("symmetry", f"'{obj.name}' and '{twin.name}' are not mirror images")
 
     if not fails:  # the geometric checks below assume well-formed parts
+        for group in floating(rig):
+            add("connected", f"{', '.join(sorted(group)[:4])}{' ...' if len(group) > 4 else ''} ({len(group)} parts) touch nothing else")
         for pose, pair in clipping(rig):
             add("clip", f"{' x '.join(sorted(pair))} intersect in pose {pose}")
         if envelope:

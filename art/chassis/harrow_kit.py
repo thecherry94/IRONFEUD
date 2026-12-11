@@ -63,8 +63,11 @@ def pelvis(rig, width, depth=2.2, height=1.5):
     put(rig, "Pelvis", "None", "pelvis",
         prims.profile_x([(-depth / 2, -0.3), (depth / 2 - 0.3, -0.75), (depth / 2, 0.1), (depth / 2 - 0.3, height - 0.75),
                          (-depth / 2 + 0.2, height - 0.75), (-depth / 2, 0.3)], width, "pelvis", chamfer=0.12))
-    ring = prims.drum(1.0, 0.7, 20, "ring")
-    put(rig, "TorsoBase", "None", "twist_ring", ring, rot=(0, math.pi / 2, 0))
+    # The twist ring must reach from the pelvis into the torso's underside: a ring that stops short reads as a torso
+    # floating over its hips.
+    reach = rig.child_offset("TorsoBase", "Torso").z
+    ring = prims.drum(0.95, reach + 0.7, 20, "ring")
+    put(rig, "TorsoBase", "None", "twist_ring", ring, at=(0, 0, reach / 2), rot=(0, math.pi / 2, 0))
 
 
 def cannon(rig, side, at, calibre=0.42, length=4.6):
@@ -98,9 +101,11 @@ def rack(rig, at, section="Torso", tilt=0.35, size=(2.6, 2.2, 1.5), mount_dx=0.0
 
 def chest_guns(rig, left, right):
     """Chest laser (left) and machine gun (right) as short muzzles at their mounts."""
-    put(rig, "Torso", "TorsoLeft", "wpn_chest_laser", barrel(0.24, 0.9, "claser"), left)
-    put(rig, "Torso", "TorsoRight", "wpn_chest_mg_a", barrel(0.1, 1.1, "mg"), (right[0] - 0.14, right[1], right[2]))
-    put(rig, "Torso", "TorsoRight", "wpn_chest_mg_b", barrel(0.1, 1.1, "mg"), (right[0] + 0.14, right[1], right[2]))
+    # The barrels start inside the chest and end at the mount: a muzzle hanging in front of the hull is a floating part.
+    back = 1.0
+    put(rig, "Torso", "TorsoLeft", "wpn_chest_laser", barrel(0.24, back + 0.25, "claser"), (left[0], left[1] - back, left[2]))
+    put(rig, "Torso", "TorsoRight", "wpn_chest_mg_a", barrel(0.1, back + 0.4, "mg"), (right[0] - 0.14, right[1] - back, right[2]))
+    put(rig, "Torso", "TorsoRight", "wpn_chest_mg_b", barrel(0.1, back + 0.4, "mg"), (right[0] + 0.14, right[1] - back, right[2]))
 
 
 def digitigrade_legs(rig, thigh=(1.8, 2.1), shin=(1.3, 1.5), bone=(1.1, 1.2), foot_width=2.4):
