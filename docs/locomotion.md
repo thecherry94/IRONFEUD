@@ -73,7 +73,7 @@ The foot then stays flat and keeps its planted yaw while the body turns over it.
 Hydraulic pistons are world-space segments between a point on the thigh and a point on the shin.
 
 ## Pelvis & torso motion
-- Pelvis lateral sway toward the stance leg: `0.32·g·cos(2π(p − 0.31))` (rotated by heading).
+- Pelvis lateral sway toward the stance leg: `0.32·hipSway·g·cos(2π(p − 0.31))` (rotated by heading).
 - Pelvis bob, lowest just after each footfall: `−0.17·g·cos(2π(2p − 0.1))`.
 - Pelvis yaw counter-swing `−0.07·g·cos(2πp)`; small roll.
 - Springs (`Spring(freqHz, zeta)`, semi-implicit Euler at 120 Hz):
@@ -81,15 +81,23 @@ Hydraulic pistons are world-space segments between a point on the thigh and a po
 | spring | freq / ζ | target |
 |---|---|---|
 | bounceY (pelvis) | 3.0 / 0.22 | 0 |
-| torso yaw | 1.4 / 0.35 | `0.13·g·cos(2πp)` (counter-rotates against hips) |
-| torso roll | 1.5 / 0.30 | `−0.05·g·cos(2π(p−0.31)) + 0.18·ω·speedFrac` (lean out of turns) |
+| torso yaw | 1.4 / 0.55 | `0.13·torsoSwing·g·cos(2πp)` (counter-rotates against hips) |
+| torso roll | 1.5 / 0.30 | `−0.05·torsoSwing·g·cos(2π(p−0.31)) + 0.18·ω·speedFrac` (lean out of turns) |
 | torso pitch | 1.7 / 0.28 | `0.05 + 0.02·g·cos(2π(2p−0.1)) − 0.06·accel` (lags under acceleration) |
-| arms (shoulder pitch) | 1.1 / 0.25 | `∓0.14·g·cos(2πp)` opposite to legs, plus −aim |
+| arms (shoulder pitch) | 1.1 / 0.40 | `∓0.10·armSwing·g·cos(2πp)` opposite to legs, plus −aim |
 | elbows | 2.3 / 0.18 | 0 |
+
+`torsoSwing`, `hipSway`, `armKick` (`MechChassis`, 1 = the prototype's values) say how much of the gait reaches the
+upper body: the class sets a share (light 0.8/0.9/0.8, medium 0.7/0.8/0.7, heavy 0.55/0.7/0.5, assault
+0.5/0.65/0.45) and a design may add its own (Harrow, a gun platform: 0.9/0.85/0.8 and `armSwing` 0.3). The
+prototype values read as "a drunk man walking home" at mech size (11° of torso yaw, 19-26° of arm swing per step,
+17.6° on a walking assault near the yaw spring's own frequency, hence its higher damping). `MotionTests` pins the
+result; the pelvis bob and the forearm shudder are untouched.
 
 ## Footfall impulse (the "weight")
 `k = impact · (0.45 + 0.55·min(1, stepLen/3))`:
-bounceY.v −= 2.4k; torsoPitch.v += 0.55k; torsoRoll.v −= side·0.35k; arms.v += 0.8k; elbows.v += 1.6k·rand(0.7..1.3);
+bounceY.v −= 2.4k; torsoPitch.v += 0.55k; torsoRoll.v −= side·0.35k·torsoSwing; arms.v += 0.8k·armKick;
+elbows.v += 1.6k·armKick·rand(0.7..1.3);
 `trauma += 0.55k`; dust + footprint decal.
 
 ## Jank shake
