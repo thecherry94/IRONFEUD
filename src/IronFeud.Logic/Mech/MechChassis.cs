@@ -234,6 +234,12 @@ public sealed class MechChassis
 
     // Armour (section hit points)
     public float TorsoHp = 100f;
+
+    /// <summary>
+    /// Extra plate on the side torsos, as a factor on their share of <see cref="TorsoHp"/>: a chassis whose shoulder
+    /// housings are part of its side torsos (hit boxes that used to be arm cover) carries their armour there.
+    /// </summary>
+    public float SideTorsoArmour = 1f;
     public float ArmHp = 45f;
     public float LegsHp = 70f;
     public float CockpitHp = 5f;
@@ -677,6 +683,9 @@ public sealed class MechChassis
         // The shoulder housings are part of the torso now (fixed over the arm's ball joint), and the limbs are boxes
         // fitted to the model's blocks (measured from assets/mechs/harrow.glb, at reference size).
         ShoulderCover = System.Array.Empty<ShoulderPlate>(),
+        // The housings soak hits for the side torsos: without their plate the side torsos fell (and their ammunition
+        // cooked off) three times as often in lance games (0.13 -> 0.44 a game over 80 games).
+        SideTorsoArmour = 1.4f,
         BodyBoxes = new[]
         {
             new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoLeft, Center = new Vector3(-3.00f, 2.93f, 0.33f), Size = new Vector3(1.66f, 1.13f, 2.01f) },

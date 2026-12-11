@@ -81,8 +81,8 @@ public sealed class MechDamage
     {
         var d = new MechDamage();
         d.SetTorso(MechSection.Torso, CentreShare * c.TorsoHp);
-        d.SetTorso(MechSection.TorsoLeft, SideShare * c.TorsoHp);
-        d.SetTorso(MechSection.TorsoRight, SideShare * c.TorsoHp);
+        d.SetTorso(MechSection.TorsoLeft, SideShare * c.TorsoHp * c.SideTorsoArmour);
+        d.SetTorso(MechSection.TorsoRight, SideShare * c.TorsoHp * c.SideTorsoArmour);
         foreach (var s in new[] { MechSection.ArmLeft, MechSection.ArmRight }) d.Set(s, LimbArmor * c.ArmHp, (1f - LimbArmor) * c.ArmHp);
         foreach (var s in new[] { MechSection.LegLeft, MechSection.LegRight })
             d.Set(s, LimbArmor * LegShare * c.LegsHp, (1f - LimbArmor) * LegShare * c.LegsHp);

@@ -135,9 +135,15 @@ and impact (heavy shells stagger); ECM degrades instead of blocking; side torsos
 sections; design: docs/superpowers/specs/2026-11-02-side-torsos-and-legs-design.md); the weapons rework (design:
 docs/superpowers/specs/2026-11-02-weapons-rework-design.md): loadouts as hardpoint mounts with 5-6 weapons per mech,
 ammunition with cook-off, weapon groups (alpha/chain) and a HUD weapon panel, arm weapons aiming in a cone faster than
-the torso. Genre gaps still open: docs/research/mech-genre/gap-audit.md. Next: player instruments (zoom, radar,
-target readout), a richer shape kit for the rig, then a visual redesign one chassis at a time with Philipp
-(docs/research/mech-genre/notes/visual_design_language.md). Open items: AI pilot skill levels (Philipp: "novice,
+the torso. Genre gaps still open: docs/research/mech-genre/gap-audit.md. 2026-12-12, visual redesign (branch visual-redesign,
+docs/superpowers/specs/2026-12-11-visual-redesign-design.md): Harrow is the first modelled chassis (Blender build
+script -> rigid parts on the rig joints, painted by vertex masks), with weapon models that pivot on their mounts to
+hold the aim line (WeaponGimbal; the muzzle swings with them), section loss on the model (arms come off, torsos and
+legs strip to the frame, debris, wound smoke, sparks, severed cables, a jolt), hit marks (molten beam tracks that
+cool, holes, blast marks), unit numbers, missiles launching from the launcher tubes, and hit boxes fitted to the
+model (BodyBoxes; side torsos carry the shoulder housings' armour). The other five chassis are still boxes.
+Next: Philipp's gate 2 on Harrow, then the other chassis one at a time (the "prow" variant B is kept for a new one),
+player instruments (zoom, radar, target readout). Open items: AI pilot skill levels (Philipp: "novice,
 cadet, soldier, specialist, veteran, or something like that"; the AI currently out-shoots a human player), lights land few kills since the loadout rework
 (0.38/game; missions and scouting should give them jobs), ammunition rarely runs dry in arena fights, falls, melee and stumble steps (capture point), lancemate orders,
 chassis data files / `.tres` for editor tuning, heavies still lead kills in lances (80 games: ~1.0/game vs
