@@ -71,8 +71,28 @@ public sealed class MechRig
 
     public bool Modelled => Parts.Count > 0;
 
-    /// <summary>Painted armour for model parts that bring no material of their own.</summary>
-    public Material DefaultPartMaterial => _m.Armor;
+    /// <summary>Base paint per team for the modelled parts (the pattern colour is the team accent).</summary>
+    public static readonly Color DefaultBase = new("5b6557");
+
+    /// <summary>
+    /// The one material of this mech's modelled parts (mech_paint.gdshader): it paints from the masks the Blender
+    /// build stored in the vertex colours, in this mech's base and pattern colours.
+    /// </summary>
+    public ShaderMaterial PaintMaterial { get; private set; } = null!;
+
+    private static Shader? _paintShader;
+    private static Texture2D? _paintNoise;
+
+    private static ShaderMaterial NewPaint(Color baseColor, Color pattern)
+    {
+        _paintShader ??= GD.Load<Shader>("res://src/Mech/mech_paint.gdshader");
+        _paintNoise ??= ProceduralTextures.Noise(7);
+        var m = new ShaderMaterial { Shader = _paintShader };
+        m.SetShaderParameter("base_color", baseColor);
+        m.SetShaderParameter("pattern_color", pattern);
+        m.SetShaderParameter("noise", _paintNoise);
+        return m;
+    }
 
     private static readonly HashSet<MechModel> Reported = new(), Warned = new();
 
@@ -157,10 +177,14 @@ public sealed class MechRig
 
     private const float HalfPi = Mathf.Pi / 2f;
 
-    public static MechRig Build(Node3D owner, MechChassis t, Color? accent = null)
+    public static MechRig Build(Node3D owner, MechChassis t, Color? accent = null, Color? baseColor = null)
     {
         float s = t.Scale;
-        var r = new MechRig { Scale = s, _owner = owner, _m = new Mats(accent ?? DefaultAccent) };
+        var r = new MechRig
+        {
+            Scale = s, _owner = owner, _m = new Mats(accent ?? DefaultAccent),
+            PaintMaterial = NewPaint(baseColor ?? DefaultBase, accent ?? DefaultAccent),
+        };
 
         // Joint hierarchy, positions in the model's medium-size units.
         r.Pelvis = Group(owner, "Pelvis", 0, t.HipHeight, 0);

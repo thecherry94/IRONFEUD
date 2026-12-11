@@ -26,6 +26,9 @@ public struct BattleHit
 public partial class Battlefield : Node3D
 {
     public static readonly Color[] TeamAccent = { new("c46a2c"), new("2c7ac4") };
+
+    /// <summary>Base paint per team for modelled mechs: a warm olive drab and a cold slate.</summary>
+    public static readonly Color[] TeamBase = { new("5f6652"), new("505c66") };
     public static readonly Color[] TeamColor = { new("ff9a4a"), new("5ab4ff") };
     public static readonly string[] TeamName = { "ALPHA", "BRAVO" };
 
@@ -61,7 +64,12 @@ public partial class Battlefield : Node3D
         battle.Damaged += OnDamaged;
         foreach (var u in battle.Units)
         {
-            var node = new MechNode { Unit = u, Accent = teamColors ? TeamAccent[u.Team % 2] : MechRig.DefaultAccent };
+            var node = new MechNode
+            {
+                Unit = u,
+                Accent = teamColors ? TeamAccent[u.Team % 2] : MechRig.DefaultAccent,
+                BaseColor = teamColors ? TeamBase[u.Team % 2] : MechRig.DefaultBase,
+            };
             AddChild(node);
             _nodes[u] = node;
             _mechs.Add(node);

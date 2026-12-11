@@ -47,8 +47,12 @@ def cut(obj, cutter):
     return obj
 
 
-def finish(obj, bevel=0.015):
-    """Micro-bevel on sharp edges, cleanup, triangulate, face-weighted normals. Idempotent enough to run once per part."""
+def finish(obj, bevel=0.015, wear_inset=0.0):
+    """Micro-bevel on sharp edges, cleanup, triangulate, face-weighted normals. Run once per part.
+
+    wear_inset > 0 insets every face big enough by that width, which gives the paint masks (masks.bake) vertices
+    inside the faces: edge wear can then fade from the edge instead of covering the whole face.
+    """
     mesh = obj.data
     bm = bmesh.new()
     bm.from_mesh(mesh)
@@ -58,6 +62,11 @@ def finish(obj, bevel=0.015):
         if edges:
             bmesh.ops.bevel(bm, geom=edges, offset=bevel, offset_type="OFFSET", segments=2, profile=0.7, affect="EDGES",
                             clamp_overlap=True)
+        _clean(bm)
+    if wear_inset > 0:
+        big = [f for f in bm.faces if f.calc_area() > (5 * wear_inset) ** 2 and min(e.calc_length() for e in f.edges) > 2.5 * wear_inset]
+        if big:
+            bmesh.ops.inset_individual(bm, faces=big, thickness=wear_inset, use_even_offset=True)
         _clean(bm)
     bmesh.ops.triangulate(bm, faces=bm.faces)
     _clean(bm)
@@ -103,5 +112,7 @@ def mirror_x(rig, part):
                 fixed[i] = by_vert[mesh.loops[i].vertex_index]
         mesh.normals_split_custom_set(fixed)
     obj = bpy.data.objects.new("twin", mesh)
+    if "paint" in part:
+        obj["paint"] = part["paint"]
     bpy.context.scene.collection.objects.link(obj)
     return rig.part(twin_joint, twin_section, name, obj, wreck=wreck, space="local")

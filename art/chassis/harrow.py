@@ -31,7 +31,7 @@ def build(rig):
                                    1.6, "side", chamfer=0.14), x=2.05)
     # The waist: the torso's underside steps down onto the twist ring instead of ending in a flat plate above it.
     put(rig, "Torso", "Torso", "waist", prims.tapered_box((1.9, 2.4), (3.4, 3.1), 0.45, "waist", chamfer=0.1), at=(0, -0.05, -0.4))
-    put(rig, "Head", "Cockpit", "canopy", P([(-0.5, -0.35), (0.6, -0.3), (0.35, 0.35), (-0.5, 0.5)], 1.3, "canopy", chamfer=0.06))
+    put(rig, "Head", "Cockpit", "canopy", P([(-0.5, -0.35), (0.6, -0.3), (0.35, 0.35), (-0.5, 0.5)], 1.3, "canopy", chamfer=0.06), paint="glass")
     rig.allow_clip.add(frozenset(("Head__Cockpit__canopy", "Torso__Torso__centre")))
     rig.allow_clip.add(frozenset(("Head__Cockpit__canopy", "Torso__TorsoLeft__side")))
     # A knee cap rides the shin and slides over the end of the thigh as the knee folds.
@@ -47,7 +47,7 @@ def build(rig):
     put(rig, "ElbowL", "ArmLeft", "fist", prims.chamfer_box((1.2, 1.1, 1.2), 0.18, "fist"), at=(-0.45, 2.5, -0.05))
 
     put(rig, "ShoulderR", "ArmRight", "shoulder",
-        P([(-2.0, -1.1), (1.7, -1.1), (2.3, 0.1), (1.6, 1.55), (-1.5, 1.7), (-2.3, 0.5)], 2.5, "shoulder", chamfer=0.16), at=(0.55, 0, 0.25))
+        P([(-2.0, -1.1), (1.7, -1.1), (2.3, 0.1), (1.6, 1.55), (-1.5, 1.7), (-2.3, 0.5)], 2.5, "shoulder", chamfer=0.16), at=(0.55, 0, 0.25), paint="pattern")
     put(rig, "ShoulderR", "ArmRight", "upper_arm", prims.tapered_box((1.5, 1.7), (1.4, 1.6), 1.2, "upper", chamfer=0.1), at=(0.5, 0, -1.9))
     put(rig, "ElbowR", "ArmRight", "forearm",
         P([(-1.6, 0.6), (2.6, 0.75), (2.9, 1.6), (2.4, 2.75), (-1.2, 2.75), (-1.9, 1.6)], 1.6, "forearm", chamfer=0.14), at=(0.5, 0, 0))

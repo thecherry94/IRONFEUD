@@ -23,7 +23,7 @@ sys.path.insert(0, ART)
 
 def main(argv):
     import bpy
-    from mechkit import blockout, export, finish, review, rig as rigmod, validate
+    from mechkit import blockout, export, finish, masks, review, rig as rigmod, validate
 
     p = argparse.ArgumentParser(prog="build.py")
     p.add_argument("chassis")
@@ -51,7 +51,8 @@ def main(argv):
     rig = rigmod.load(module.MODEL, getattr(module, "RIG_OVERRIDES", None))
     module.build(rig)
     for part in rig.parts:
-        finish.finish(part, bevel=getattr(module, "BEVEL", 0.015))
+        finish.finish(part, bevel=getattr(module, "BEVEL", 0.015), wear_inset=getattr(module, "WEAR_INSET", 0.05))
+        masks.bake(part)
     print(f"BUILD {tag}: {len(rig.parts)} parts in {time.time() - t0:.1f} s")
 
     if a.tile:

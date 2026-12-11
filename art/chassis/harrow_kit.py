@@ -7,19 +7,24 @@ import math
 
 from mathutils import Vector
 
-from mechkit import finish, prims
+from mechkit import finish, masks, prims
 
 
-def put(rig, joint, section, name, obj, at=(0, 0, 0), rot=(0, 0, 0)):
-    """Places an object in a joint's frame and registers it as a part."""
+def put(rig, joint, section, name, obj, at=(0, 0, 0), rot=(0, 0, 0), paint=None):
+    """Places an object in a joint's frame and registers it as a part. Machinery (drums, rings) and weapon masses
+    are bare metal unless told otherwise; everything else is base paint."""
+    if paint is None and (name.startswith("wpn_") or name.endswith(("_drum", "_ring")) or name in ("trunnion",)):
+        paint = "metal"
+    if paint:
+        masks.paint(obj, paint)
     obj.location = at
     obj.rotation_euler = rot
     return rig.part(joint, section, name, obj, space="local")
 
 
-def both(rig, joint, section, name, make, at=(0, 0, 0), rot=(0, 0, 0)):
+def both(rig, joint, section, name, make, at=(0, 0, 0), rot=(0, 0, 0), paint=None):
     """A left-side part and its right-side twin. `joint` is the left joint ('KneeL'), `section` e.g. 'LegLeft'."""
-    left = put(rig, joint, section, name, make(), at, rot)
+    left = put(rig, joint, section, name, make(), at, rot, paint)
     return left, finish.mirror_x(rig, left)
 
 
@@ -50,7 +55,7 @@ def plantigrade_legs(rig, thigh=(1.9, 2.0), knee=(1.5, 1.6), shin_top=(1.4, 1.5)
          lambda: prims.tapered_box(knee, thigh, l1 - 0.2, "thigh", top_offset=(0, 0.1), chamfer=0.14), at=(0, 0, -l1 + 0.1))
     both(rig, "KneeL", "LegLeft", "knee_drum", lambda: prims.drum(0.72, knee[0] + 0.35, 14, "knee"))
     both(rig, "KneeL", "LegLeft", "knee_cap",
-         lambda: prims.profile_x([(0.3, -0.9), (1.0, -0.6), (1.15, 0.3), (0.7, 0.9), (0.2, 0.7)], knee[0] * 0.8, "cap", chamfer=0.07))
+         lambda: prims.profile_x([(0.3, -0.9), (1.0, -0.6), (1.15, 0.3), (0.7, 0.9), (0.2, 0.7)], knee[0] * 0.8, "cap", chamfer=0.07), paint="pattern")
     both(rig, "KneeL", "LegLeft", "shin",
          lambda: prims.tapered_box(shin_bottom, shin_top, l2 - 0.5, "shin", top_offset=(0, 0.1), chamfer=0.14), at=(0, 0, -l2 + 0.25))
     both(rig, "AnkleL", "LegLeft", "ankle_drum", lambda: prims.drum(0.6, shin_bottom[0] * 0.75, 14, "ankle"))

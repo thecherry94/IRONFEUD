@@ -26,6 +26,9 @@ public partial class MechNode : Node3D
     public BattleUnit Unit = null!;
     public Color Accent = MechRig.DefaultAccent;
 
+    /// <summary>Base paint of the modelled parts (the accent is their pattern colour).</summary>
+    public Color BaseColor = MechRig.DefaultBase;
+
     public MechSim Sim => Unit.Sim;
     public MechLocomotion Locomotion => Sim.Locomotion;
     public MechWeapons Weapons => Sim.Weapons;
@@ -44,7 +47,7 @@ public partial class MechNode : Node3D
     {
         Name = Unit.Name;
         ProcessPhysicsPriority = -10; // after pilots, before the battle tick
-        Rig = MechRig.Build(this, Sim.Chassis, Accent);
+        Rig = MechRig.Build(this, Sim.Chassis, Accent, BaseColor);
         SyncSectionVisibility();
 
         Tag = new Label3D

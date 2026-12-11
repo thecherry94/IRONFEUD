@@ -23,7 +23,10 @@ def write_glb(rig, path):
         export_animations=False,
         export_cameras=False,
         export_lights=False,
-        export_materials="EXPORT",
+        export_materials="NONE",          # the game paints every part with one shader from the vertex-colour masks
+        export_vertex_color="ACTIVE",
+        export_all_vertex_colors=False,
+        export_active_vertex_color_when_no_material=True,
         export_normals=True,
         export_tangents=False,
     )
