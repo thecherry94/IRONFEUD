@@ -22,7 +22,7 @@ sys.path.insert(0, ART)
 
 def main(argv):
     import bpy
-    from mechkit import export, rig as rigmod
+    from mechkit import export, finish, rig as rigmod, validate
 
     p = argparse.ArgumentParser(prog="build.py")
     p.add_argument("chassis")
@@ -41,7 +41,22 @@ def main(argv):
     rigmod.reset_scene()
     rig = rigmod.load(module.MODEL, getattr(module, "RIG_OVERRIDES", None))
     module.build(rig)
+    for part in rig.parts:
+        finish.finish(part, bevel=getattr(module, "BEVEL", 0.015))
     print(f"BUILD {tag}: {len(rig.parts)} parts in {time.time() - t0:.1f} s")
+
+    t1 = time.time()
+    failures = validate.run(rig)
+    for f in failures:
+        print(f"VALIDATE FAIL {f.check}: {f.detail}")
+    fit = validate.hit_fit(rig)
+    m = validate.measure(rig)
+    print(f"MEASURE height {m['height']:.2f} width {m['width']:.2f} depth {m['depth']:.2f} stance {m['stance']:.2f} "
+          f"legs {m['legs_share']:.0%}")
+    print("HIT FIT " + " | ".join(f"{v}: covered {x['covered']:.0%}, spill {x['spill']:.0%}" for v, x in fit.items()))
+    if failures:
+        return 3
+    print(f"VALIDATE OK in {time.time() - t1:.1f} s")
 
     if a.export:
         if a.variant:

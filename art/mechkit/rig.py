@@ -54,6 +54,8 @@ class Rig:
         self.parts = []
         # Pairs of part names (frozensets) that are allowed to intersect: a drum inside its socket.
         self.allow_clip = set()
+        # Part names that exist on the left only, by design (the symmetry check skips them).
+        self.asymmetric = set()
         self.pose = None
         self._collection = bpy.context.scene.collection
         for j in data["joints"]:

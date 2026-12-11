@@ -1,0 +1,255 @@
+"""Hard checks on a built chassis. Everything measurable is asserted here; a failure fails the build.
+
+Checks: name, identity, joint_has_parts, mount_anchor, degenerate, loose, normals, symmetry, triangles, clip,
+envelope (when an envelope is given), hit_fit (when thresholds are given).
+"""
+import re
+from dataclasses import dataclass
+
+import bmesh
+import bpy
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+from . import rig as rigmod
+
+PART = re.compile(r"^([A-Za-z]+)__(" + "|".join(rigmod.SECTIONS) + r")__([a-z0-9_]+?)(__wreck)?$")
+EMPTY_JOINTS = {"LegRootL", "LegRootR"}  # joints that carry no parts by design
+
+
+@dataclass
+class Failure:
+    check: str
+    detail: str
+
+
+def _bm(obj, world=False):
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    if world:
+        bm.transform(obj.matrix_world)
+    return bm
+
+
+def _local_bounds(obj):
+    cs = [Vector(c) for c in obj.bound_box]
+    return (Vector((min(c.x for c in cs), min(c.y for c in cs), min(c.z for c in cs))),
+            Vector((max(c.x for c in cs), max(c.y for c in cs), max(c.z for c in cs))))
+
+
+def _world_bounds(objs):
+    pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
+    return (Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))),
+            Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts))))
+
+
+def measure(rig):
+    """Class-envelope measures of the standing model, in metres (legs_share is a fraction of the height)."""
+    lo, hi = _world_bounds(rig.parts)
+    hip = rig.joints["HipL"].matrix_world.translation.z
+    stance = abs(rig.joints["AnkleL"].matrix_world.translation.x - rig.joints["AnkleR"].matrix_world.translation.x)
+    return {"height": hi.z, "width": hi.x - lo.x, "depth": hi.y - lo.y, "stance": stance, "legs_share": hip / hi.z}
+
+
+def _trees(parts):
+    out = {}
+    for p in parts:
+        bm = _bm(p, world=True)
+        out[p.name] = (BVHTree.FromBMesh(bm, epsilon=0.0), _world_bounds([p]))
+        bm.free()
+    return out
+
+
+def _boxes_apart(a, b):
+    return any(a[0][i] > b[1][i] or b[0][i] > a[1][i] for i in range(3))
+
+
+def _intersections(parts):
+    """Names of part pairs on different joints whose surfaces intersect in the current pose."""
+    trees = _trees(parts)
+    hits = set()
+    for i, a in enumerate(parts):
+        for b in parts[i + 1:]:
+            if a.parent is b.parent:
+                continue
+            (ta, ba), (tb, bb) = trees[a.name], trees[b.name]
+            if _boxes_apart(ba, bb):
+                continue
+            if ta.overlap(tb):
+                hits.add(frozenset((a.name, b.name)))
+    return hits
+
+
+def clipping(rig):
+    """Pairs that intersect in a pose but not while standing: (pose, pair). Standing overlaps are the author's design
+    (a drum in its socket) and visible in the clay sheet; what a pose adds is clipping."""
+    was = rig.pose
+    rig.apply_pose("stand")
+    parts = [p for p in rig.parts if not p.name.endswith("__wreck")]
+    standing = _intersections(parts)
+    found = []
+    for pose in rig.data["poses"]:
+        if pose == "stand":
+            continue
+        rig.apply_pose(pose)
+        for pair in sorted(_intersections(parts) - standing - rig.allow_clip, key=sorted):
+            found.append((pose, pair))
+    rig.apply_pose(was or "stand")
+    return found
+
+
+def hit_fit(rig, step=0.1):
+    """How well the hit volumes fit the model, seen from the front and the side (orthographic, standing).
+
+    covered: share of the model's silhouette that lies behind a hit volume (a shot at the visible mech registers).
+    spill:   share of the hit volumes' silhouette with no model behind it (a shot that misses the mech still hits).
+    """
+    rig.apply_pose("stand")
+    bm = bmesh.new()
+    for p in rig.parts:
+        if p.name.endswith("__wreck"):
+            continue
+        part = _bm(p, world=True)
+        tmp = bpy.data.meshes.new("tmp")
+        part.to_mesh(tmp)
+        part.free()
+        bm.from_mesh(tmp)
+        bpy.data.meshes.remove(tmp)
+    tree = BVHTree.FromBMesh(bm)
+    bm.free()
+    pose = rig.data["poses"]["stand"]
+    spheres = [(rigmod.to_blender(s["center"]), s["radius"]) for s in pose["spheres"]]
+    boxes = []
+    for b in pose["boxes"]:
+        rot = rigmod.quat_to_blender(b["rot"]).to_matrix()
+        half = rigmod.to_blender(b["half"])
+        boxes.append((rigmod.to_blender(b["center"]), rot.inverted(), Vector((abs(half.x), abs(half.y), abs(half.z)))))
+
+    lo, hi = _world_bounds(rig.parts)
+    for c, r in spheres:
+        lo = Vector((min(lo.x, c.x - r), min(lo.y, c.y - r), min(lo.z, c.z - r)))
+        hi = Vector((max(hi.x, c.x + r), max(hi.y, c.y + r), max(hi.z, c.z + r)))
+
+    def in_volume(origin, direction):
+        for c, r in spheres:
+            oc = origin - c
+            perp = oc - oc.dot(direction) * direction
+            if perp.length_squared <= r * r:
+                return True
+        for c, inv, half in boxes:
+            o, d = inv @ (origin - c), inv @ direction
+            near, far = -1e9, 1e9
+            ok = True
+            for i in range(3):
+                if abs(d[i]) < 1e-9:
+                    if abs(o[i]) > half[i]:
+                        ok = False
+                        break
+                    continue
+                t0, t1 = (-half[i] - o[i]) / d[i], (half[i] - o[i]) / d[i]
+                near, far = max(near, min(t0, t1)), min(far, max(t0, t1))
+            if ok and near <= far:
+                return True
+        return False
+
+    out = {}
+    for view, axis in (("front", 1), ("side", 0)):
+        u = 0 if axis == 1 else 1
+        direction = Vector((0, -1, 0)) if axis == 1 else Vector((1, 0, 0))
+        model = volume = both = 0
+        a = lo[u]
+        while a <= hi[u]:
+            z = lo.z
+            while z <= hi.z:
+                origin = Vector((0, 0, z))
+                origin[u] = a
+                origin[axis] = 500.0 if axis == 1 else -500.0
+                m = tree.ray_cast(origin, direction)[0] is not None
+                v = in_volume(origin, direction)
+                model += m
+                volume += v
+                both += m and v
+                z += step
+            a += step
+        out[view] = {"covered": both / model if model else 0.0, "spill": (volume - both) / volume if volume else 0.0}
+    return out
+
+
+def run(rig, envelope=None, budget=80000, hit_thresholds=None):
+    """All checks. Returns the failures (empty = valid)."""
+    fails = []
+    add = lambda check, detail: fails.append(Failure(check, detail))
+    rig.apply_pose("stand")
+    registered = {id(p) for p in rig.parts}
+
+    named = []
+    for obj in bpy.context.scene.objects:
+        if obj.type != "MESH":
+            continue
+        m = PART.match(obj.name)
+        if id(obj) not in registered:
+            add("name", f"mesh '{obj.name}' is in the scene but was never registered with rig.part")
+        elif not m or m.group(1) not in rig.joints:
+            add("name", f"'{obj.name}' is not <Joint>__<Section>__<name>[__wreck]")
+        else:
+            named.append((obj, m))
+
+    for obj, m in named:
+        joint = rig.joints[m.group(1)]
+        identity = all(abs(obj.matrix_basis[i][j] - (1.0 if i == j else 0.0)) < 1e-6 for i in range(4) for j in range(4))
+        if obj.parent is not joint or not identity:
+            add("identity", f"'{obj.name}' must sit under Joint__{m.group(1)} with an identity transform")
+
+    with_parts = {m.group(1) for _, m in named}
+    for joint in rig.joints:
+        if joint not in with_parts and joint not in EMPTY_JOINTS:
+            add("joint_has_parts", f"joint {joint} has no parts")
+
+    for empty, m in zip(rig.mounts, rig.data["mounts"]):
+        if empty.parent is not rig.joints[m["joint"]] or (empty.location - rigmod.to_blender(m["pos"])).length > 1e-3:
+            add("mount_anchor", f"{empty.name} is off its anchor on {m['joint']}")
+
+    triangles = 0
+    for obj, m in named:
+        bm = _bm(obj)
+        if any(f.calc_area() < 1e-9 for f in bm.faces):
+            add("degenerate", f"'{obj.name}' has zero-area faces")
+        if any(not v.link_faces for v in bm.verts) or any(not e.link_faces for e in bm.edges):
+            add("loose", f"'{obj.name}' has loose vertices or edges")
+        elif bm.faces and bm.calc_volume(signed=True) < 0:
+            add("normals", f"'{obj.name}' is inside out")
+        if not m.group(4):
+            triangles += sum(len(f.verts) - 2 for f in bm.faces)
+        bm.free()
+    if triangles > budget:
+        add("triangles", f"{triangles} triangles, budget {budget}")
+
+    by_name = {obj.name: obj for obj, _ in named}
+    for obj, m in named:
+        joint, section, name = m.group(1), m.group(2), m.group(3)
+        if not joint.endswith("L") or name in rig.asymmetric:
+            continue
+        twin = by_name.get(f"{joint[:-1]}R__{section.replace('Left', 'Right')}__{name}{m.group(4) or ''}")
+        if twin is None:
+            add("symmetry", f"'{obj.name}' has no right-side twin (rig.asymmetric lists the exceptions)")
+            continue
+        (alo, ahi), (blo, bhi) = _local_bounds(obj), _local_bounds(twin)
+        mirrored_lo, mirrored_hi = Vector((-ahi.x, alo.y, alo.z)), Vector((-alo.x, ahi.y, ahi.z))
+        if (mirrored_lo - blo).length > 1e-3 or (mirrored_hi - bhi).length > 1e-3:
+            add("symmetry", f"'{obj.name}' and '{twin.name}' are not mirror images")
+
+    if not fails:  # the geometric checks below assume well-formed parts
+        for pose, pair in clipping(rig):
+            add("clip", f"{' x '.join(sorted(pair))} intersect in pose {pose}")
+        if envelope:
+            got = measure(rig)
+            for key, (lo, hi) in envelope.items():
+                if key in got and not lo <= got[key] <= hi:
+                    add("envelope", f"{key} {got[key]:.2f} outside [{lo:.2f}, {hi:.2f}]")
+        if hit_thresholds:
+            for view, fit in hit_fit(rig).items():
+                if fit["covered"] < hit_thresholds["covered"]:
+                    add("hit_fit", f"{view}: hit volumes cover {fit['covered']:.0%} of the model, need {hit_thresholds['covered']:.0%}")
+                if fit["spill"] > hit_thresholds["spill"]:
+                    add("hit_fit", f"{view}: {fit['spill']:.0%} of the hit volumes lie outside the model, limit {hit_thresholds['spill']:.0%}")
+    return fails

@@ -65,7 +65,7 @@ def build_blocks(rig):
                  box("forearm", (-0.45 * limb, -0.4 * limb, -0.45 * limb), (0.45 * limb, reach, 0.45 * limb)), space="local")
 
     # The torso as the three blocks of the damage model: a centre and a side torso either side, up to the shoulders.
-    inner = abs(shoulder.x) - 0.5 * limb
+    inner = abs(shoulder.x) - 0.75 * limb  # clear of the arm block when the arms swing to their yaw limit
     centre = 0.45 * inner
     top = max(shoulder.z, 0.8 * s) + 0.4 * s
     depth = 0.9 * s
@@ -73,4 +73,6 @@ def build_blocks(rig):
     rig.part("Torso", "TorsoLeft", "side", box("side_l", (-inner, -0.85 * depth, 0), (-centre, 0.85 * depth, top)), space="local")
     rig.part("Torso", "TorsoRight", "side", box("side_r", (centre, -0.85 * depth, 0), (inner, 0.85 * depth, top)), space="local")
     rig.part("Head", "Cockpit", "cockpit", box("cockpit", (-0.35 * s, -0.1 * s, -0.3 * s), (0.35 * s, 0.5 * s, 0.3 * s)), space="local")
+    # The cockpit block is sunk into the centre torso and nods with the aim: by design.
+    rig.allow_clip.add(frozenset(("Head__Cockpit__cockpit", "Torso__Torso__centre")))
     return rig

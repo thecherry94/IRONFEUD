@@ -1,0 +1,136 @@
+import unittest
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+from mechkit import blockout, finish, prims, validate
+from mechkit import rig as rigmod
+
+
+def checks(failures):
+    return sorted({f.check for f in failures})
+
+
+class Validate(unittest.TestCase):
+    def setUp(self):
+        rigmod.reset_scene()
+        self.rig = rigmod.load("Harrow")
+        blockout.build_blocks(self.rig)
+        for p in self.rig.parts:
+            finish.finish(p)
+
+    def part(self, name):
+        return next(p for p in self.rig.parts if p.name == name)
+
+    def test_clean_block_model_passes(self):
+        failures = validate.run(self.rig)
+        self.assertEqual([], [f"{f.check}: {f.detail}" for f in failures])
+
+    def test_unparsable_name(self):
+        self.part("Torso__Torso__centre").name = "Bogus"
+        self.assertEqual(checks(validate.run(self.rig)), ["name"])
+
+    def test_stray_mesh_is_a_name_failure(self):
+        prims.chamfer_box((1, 1, 1), 0.1, "stray")
+        self.assertEqual(checks(validate.run(self.rig)), ["name"])
+
+    def test_moved_part(self):
+        self.part("Torso__Torso__centre").location.z += 0.1
+        self.assertEqual(checks(validate.run(self.rig)), ["identity"])
+
+    def test_joint_without_parts(self):
+        for p in [p for p in self.rig.parts if p.name.startswith("KneeL__")]:
+            self.rig.parts.remove(p)
+            bpy.data.objects.remove(p)
+        got = checks(validate.run(self.rig))
+        self.assertIn("joint_has_parts", got)
+        self.assertNotIn("name", got)
+
+    def test_shifted_mount(self):
+        self.rig.mounts[0].location.x += 0.005
+        self.assertEqual(checks(validate.run(self.rig)), ["mount_anchor"])
+
+    def test_zero_area_face(self):
+        mesh = self.part("Torso__Torso__centre").data
+        bm = bmesh.new()
+        bm.from_mesh(mesh)
+        v = bm.verts.new((0, 0, 5))
+        a, b = bm.verts.new((0, 0, 5)), bm.verts.new((0, 0, 5))
+        bm.faces.new((v, a, b))
+        bm.to_mesh(mesh)
+        bm.free()
+        self.assertIn("degenerate", checks(validate.run(self.rig)))
+
+    def test_loose_vertex(self):
+        mesh = self.part("Torso__Torso__centre").data
+        bm = bmesh.new()
+        bm.from_mesh(mesh)
+        bm.verts.new((0, 0, 1))
+        bm.to_mesh(mesh)
+        bm.free()
+        self.assertEqual(checks(validate.run(self.rig)), ["loose"])
+
+    def test_flipped_normals(self):
+        mesh = self.part("Torso__Torso__centre").data
+        bm = bmesh.new()
+        bm.from_mesh(mesh)
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(mesh)
+        bm.free()
+        self.assertEqual(checks(validate.run(self.rig)), ["normals"])
+
+    def test_left_part_moved_without_its_twin(self):
+        self.part("KneeL__LegLeft__shin").data.transform(Matrix.Translation((0.0, 0.2, 0.0)))
+        self.assertEqual(checks(validate.run(self.rig)), ["symmetry"])
+
+    def test_left_part_without_a_twin(self):
+        box = prims.chamfer_box((0.3, 0.3, 0.3), 0.03, "lamp")
+        box.location = (0, 0, -1.0)
+        finish.finish(self.rig.part("KneeL", "LegLeft", "lamp", box, space="local"))
+        self.assertEqual(checks(validate.run(self.rig)), ["symmetry"])
+        self.rig.asymmetric.add("lamp")
+        self.assertEqual(checks(validate.run(self.rig)), [])
+
+    def test_triangle_budget(self):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=400, ring_count=260, radius=0.3, location=(0, 0, 0))
+        self.rig.part("Head", "Cockpit", "ball", bpy.context.active_object, space="local")
+        self.assertIn("triangles", checks(validate.run(self.rig)))
+        self.assertNotIn("triangles", checks(validate.run(self.rig, budget=10_000_000)))
+
+    def test_clipping_in_a_pose(self):
+        # A block carried by the forearm, hanging 10 cm clear in front of the chest while standing. When the arms
+        # pitch to their limits it swings into the centre torso.
+        centre = self.part("Torso__Torso__centre")
+        front = max((centre.matrix_world @ Vector(c)).y for c in centre.bound_box)
+        shoulder = self.rig.joints["ShoulderL"].matrix_world.translation
+        spike = prims.chamfer_box((0.3, 0.3, 0.3), 0.0, "spike")
+        spike.location = (0.0, front + 0.1 + 0.15, shoulder.z - 1.0)
+        finish.finish(self.rig.part("ElbowL", "ArmLeft", "spike", spike))
+        self.rig.asymmetric.add("spike")
+        got = validate.run(self.rig)
+        self.assertEqual(checks(got), ["clip"])
+        detail = " ".join(f.detail for f in got)
+        self.assertIn("ElbowL__ArmLeft__spike x Torso__Torso__centre", detail)
+        self.assertRegex(detail, "pose aim_(up|down)")
+        self.rig.allow_clip.add(frozenset(("ElbowL__ArmLeft__spike", "Torso__Torso__centre")))
+        after = " ".join(f.detail for f in validate.run(self.rig))
+        self.assertNotIn("ElbowL__ArmLeft__spike x Torso__Torso__centre", after)
+
+    def test_envelope(self):
+        m = validate.measure(self.rig)
+        self.assertGreater(m["height"], 8.0)
+        self.assertGreater(m["width"], 5.0)
+        self.assertTrue(0.3 < m["legs_share"] < 0.7)
+        ok = {k: [v * 0.9, v * 1.1] for k, v in m.items()}
+        self.assertEqual(checks(validate.run(self.rig, envelope=ok)), [])
+        ok["height"] = [1.0, 2.0]
+        self.assertEqual(checks(validate.run(self.rig, envelope=ok)), ["envelope"])
+
+    def test_hit_fit_reports_and_gates(self):
+        fit = validate.hit_fit(self.rig)
+        for view in ("front", "side"):
+            self.assertTrue(0.0 < fit[view]["covered"] <= 1.0)
+            self.assertTrue(0.0 <= fit[view]["spill"] < 1.0)
+        self.assertEqual(checks(validate.run(self.rig, hit_thresholds={"covered": 0.0, "spill": 1.0})), [])
+        self.assertEqual(checks(validate.run(self.rig, hit_thresholds={"covered": 0.999, "spill": 1.0})), ["hit_fit"])
