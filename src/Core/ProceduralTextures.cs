@@ -66,6 +66,34 @@ public static class ProceduralTextures
         return ImageTexture.CreateFromImage(img);
     }
 
+    /// <summary>
+    /// Scratches for the mech paint: thin bright lines on black, mostly along one direction (things drag past a
+    /// machine the same way), a few across; tileable.
+    /// </summary>
+    public static ImageTexture Scratches(uint seed)
+    {
+        const int n = 512;
+        var rng = new DeterministicRng(seed);
+        var img = Image.CreateEmpty(n, n, true, Image.Format.L8);
+        img.Fill(Colors.Black);
+        for (int k = 0; k < 150; k++)
+        {
+            float x = rng.NextFloat() * n, y = rng.NextFloat() * n;
+            float angle = rng.NextFloat() < 0.8f ? (rng.NextFloat() - 0.5f) * 0.7f : rng.NextFloat() * Mathf.Tau;
+            float length = 12f + 120f * rng.NextFloat() * rng.NextFloat(), strength = 0.35f + 0.65f * rng.NextFloat();
+            float dx = Mathf.Cos(angle), dy = Mathf.Sin(angle), bend = (rng.NextFloat() - 0.5f) * 0.004f;
+            for (float t = 0f; t < length; t += 0.5f)
+            {
+                // Faint at both ends, a slight curve.
+                float a = strength * Mathf.Sin(Mathf.Pi * t / length);
+                int px = Mathf.PosMod(Mathf.RoundToInt(x + dx * t - dy * bend * t * t), n), py = Mathf.PosMod(Mathf.RoundToInt(y + dy * t + dx * bend * t * t), n);
+                if (img.GetPixel(px, py).R < a) img.SetPixel(px, py, new Color(a, a, a));
+            }
+        }
+        img.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(img);
+    }
+
     public static GradientTexture2D RadialPuff(Color inner, Color outer)
     {
         var g = new Gradient();

@@ -87,7 +87,7 @@ public sealed class MechRig
     public ShaderMaterial PaintMaterial { get; private set; } = null!;
 
     private static Shader? _paintShader;
-    private static Texture2D? _paintNoise;
+    private static Texture2D? _paintNoise, _paintScratches;
 
     private static ShaderMaterial NewPaint(Color baseColor, Color pattern)
     {
@@ -96,7 +96,9 @@ public sealed class MechRig
         var m = new ShaderMaterial { Shader = _paintShader };
         m.SetShaderParameter("base_color", baseColor);
         m.SetShaderParameter("pattern_color", pattern);
+        _paintScratches ??= ProceduralTextures.Scratches(11);
         m.SetShaderParameter("noise", _paintNoise);
+        m.SetShaderParameter("scratches", _paintScratches);
         return m;
     }
 
