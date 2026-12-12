@@ -20,7 +20,7 @@ RIG_OVERRIDES = {
 
 def build(rig):
     put, P = kit.put, prims.profile_x
-    bk.legs(rig, thigh=(1.75, 1.8), knee=(1.4, 1.0), shin_top=(1.3, 1.0), shin_bottom=(1.75, 1.7), foot_width=2.2, hip_radius=0.9)
+    bk.legs_pillar(rig)
     # One barrel in three sections, its top front pushed out over the hips.
     put(rig, "Torso", "Torso", "centre",
         P([(-1.4, -0.2), (1.3, -0.2), (2.1, 0.7), (2.25, 1.9), (1.5, 2.9), (-1.2, 3.05), (-1.8, 2.0)], 2.0, "centre", chamfer=0.16))

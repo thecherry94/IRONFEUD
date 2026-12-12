@@ -19,7 +19,7 @@ RIG_OVERRIDES = {
 
 def build(rig):
     put, P = kit.put, prims.profile_x
-    bk.legs(rig)
+    bk.legs_greaved(rig)
     put(rig, "Torso", "Torso", "centre",
         P([(-1.1, -0.2), (1.0, -0.2), (1.45, 0.9), (1.35, 2.1), (0.75, 2.75), (-1.0, 2.75), (-1.4, 1.9)], 1.7, "centre", chamfer=0.12))
     kit.pair_on_centre(rig, "Torso", "side",

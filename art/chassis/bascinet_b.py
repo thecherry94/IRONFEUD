@@ -19,7 +19,7 @@ RIG_OVERRIDES = {
 
 def build(rig):
     put, P = kit.put, prims.profile_x
-    bk.legs(rig, thigh=(1.3, 1.45), knee=(1.05, 0.85), shin_top=(1.0, 0.85), shin_bottom=(1.35, 1.4), foot_width=1.7, hip_radius=0.72)
+    bk.legs_strut(rig)
     # A V from the front: the outline tapers hard toward the waist.
     put(rig, "Torso", "Torso", "centre",
         P([(-0.9, -0.2), (0.8, -0.2), (1.5, 0.9), (1.55, 1.75), (0.9, 2.35), (-1.0, 2.45), (-1.35, 1.6)], 1.5, "centre", chamfer=0.12))
