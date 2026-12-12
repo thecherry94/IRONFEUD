@@ -79,9 +79,7 @@ public class MissileTests
             Assert.Equal(spec.Pulses, shooter.Stats.Shots);
         }
         _out.WriteLine($"{shooterClass} rack at {distance} m: {taken:0.0} of {expected:0.0} over {salvos} salvos");
-        // 0.55 while the redesigned chassis stand in the game as blockouts with provisional hit volumes (2026-12-12): the
-        // medium's rack scored exactly 6 of 10 rounds a salvo against the unfitted heavy. Back to 0.6 once they are fitted.
-        Assert.True(taken > 0.55f * expected, $"only {taken:0.0} of {expected:0.0} damage");
+        Assert.True(taken > 0.6f * expected, $"only {taken:0.0} of {expected:0.0} damage");
     }
 
     /// <summary>

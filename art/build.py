@@ -109,6 +109,9 @@ def main(argv):
             raise SystemExit("--export is for the chassis itself, not a variant")
         path = export.write_glb(rig, os.path.join(ROOT, "assets", "mechs", a.chassis + ".glb"))
         print(f"EXPORT {os.path.relpath(path, ROOT)} ({os.path.getsize(path) // 1024} KiB)")
+        from mechkit import hitdata
+        hit = hitdata.write(rig, os.path.join(ART, "hitdata", a.chassis + ".json"))
+        print(f"HITDATA art/hitdata/{a.chassis}.json ({len(hit['boxes'])} boxes)")
     if a.review:
         t2 = time.time()
         roster = sorted(f[:-5] for f in os.listdir(os.path.join(ART, "rigdata")) if f.endswith(".json") and f != "weapons.json")

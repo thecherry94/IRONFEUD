@@ -44,7 +44,7 @@ public enum LegLayout
 }
 
 /// <summary>The rig joints a hit box can ride (see <see cref="BodyBox"/>).</summary>
-public enum BodyJoint { Torso, Shoulder, Elbow, Hip, Knee, Ankle }
+public enum BodyJoint { Torso, Shoulder, Elbow, Hip, Knee, Ankle, Hock, Head }
 
 /// <summary>
 /// A hit box fitted to a block of the mech's model, in the frame of the joint that block follows (see
@@ -59,6 +59,12 @@ public struct BodyBox
     public Damage.MechSection Section;
     public Vector3 Center;
     public Vector3 Size;
+
+    /// <summary>
+    /// The box is given for exactly this side with its own section (boxes generated from the model, <see cref="HitData"/>):
+    /// no mirroring, and <see cref="Section"/> holds for limb joints too.
+    /// </summary>
+    public bool Explicit;
 }
 
 /// <summary>A cover plate as a box in a shoulder's frame (see <see cref="MechChassis.ShoulderCover"/>).</summary>
@@ -338,7 +344,15 @@ public sealed class MechChassis
     public static MechChassis Design(MechModel model) => Create(NativeClass(model), model);
 
     /// <summary>The body plan at its reference (medium) size.</summary>
-    public static MechChassis Body(MechModel model) => model switch
+    public static MechChassis Body(MechModel model)
+    {
+        var c = HandBody(model);
+        HitData.Apply(c, model);
+        return c;
+    }
+
+    /// <summary>The body as written here, before the model's generated hit volumes replace the hand-set ones.</summary>
+    private static MechChassis HandBody(MechModel model) => model switch
     {
         MechModel.Bascinet => BascinetBody(),
         MechModel.Sicklefoot => SicklefootBody(),
@@ -487,9 +501,9 @@ public sealed class MechChassis
                 break;
         }
         // 4-6 weapons a mech (the loadouts below) cut the mean lance battle from 91 to 74 s: armour up 20 % to match.
-        c.TorsoHp *= LoadoutArmour;
-        c.ArmHp *= LoadoutArmour;
-        c.LegsHp *= LoadoutArmour;
+        c.TorsoHp *= LoadoutArmour * FittedArmour;
+        c.ArmHp *= LoadoutArmour * FittedArmour;
+        c.LegsHp *= LoadoutArmour * FittedArmour;
         c.Signature = cls switch { ChassisClass.Light => 0.6f, ChassisClass.Medium => 0.8f, ChassisClass.Assault => 1.15f, _ => 1f };
         c.StabilityMax = cls switch { ChassisClass.Light => 40f, ChassisClass.Medium => 70f, ChassisClass.Heavy => 100f, _ => 135f };
         // Torso twist range narrows with weight (the genre's numbers: assaults +-62-90 deg, lights far wider), so a light
@@ -871,6 +885,14 @@ public sealed class MechChassis
 
     /// <summary>Armour on every class since the loadouts grew to 4-6 weapons (time to kill kept near the old).</summary>
     private const float LoadoutArmour = 1.2f;
+
+    /// <summary>
+    /// Armour on every class since the hit volumes are generated from the models (<see cref="HitData"/>) and cover
+    /// about 90 % of a mech's silhouette instead of 55 %: shots that used to pass through a visible leg or shoulder now
+    /// land (a light's hit rate against an assault rose from about 50 % to 78 %, and it killed the assault alone, from
+    /// the front, in 46 s). Time to kill is kept near the old.
+    /// </summary>
+    public const float FittedArmour = 1.5f;
 
     private void ApplyModelArmour(MechModel model)
     {

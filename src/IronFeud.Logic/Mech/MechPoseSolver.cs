@@ -112,7 +112,7 @@ public static class MechPoseSolver
         // Cover plates ride on the shoulders (left as defined, right mirrored) and belong to that arm.
         int plates = t.ShoulderCover.Length;
         int bodyBoxes = 0;
-        foreach (var b in t.BodyBoxes) bodyBoxes += b.Joint != BodyJoint.Torso && b.Side == 0 ? 2 : 1;
+        foreach (var b in t.BodyBoxes) bodyBoxes += Sides(b) == 2 ? 2 : 1;
         if (pose.HitBoxes.Length != 2 * plates + bodyBoxes) pose.HitBoxes = new HitBox[2 * plates + bodyBoxes];
         for (int i = 0; i < 2; i++)
         {
@@ -192,9 +192,9 @@ public static class MechPoseSolver
             for (int i = 0; i < 2; i++)
             {
                 bool left = i == 0;
-                if (b.Joint == BodyJoint.Torso ? !left : b.Side != 0 && (b.Side < 0) != left) continue;
+                if (Sides(b) == 1 ? (b.Side == 0 ? !left : (b.Side < 0) != left) : false) continue;
                 // A box given for both sides is defined on the left and mirrored; a one-sided box is as defined.
-                Vector3 local = b.Side == 0 && !left && b.Joint != BodyJoint.Torso ? new Vector3(-b.Center.X, b.Center.Y, b.Center.Z) : b.Center;
+                Vector3 local = Sides(b) == 2 && !left ? new Vector3(-b.Center.X, b.Center.Y, b.Center.Z) : b.Center;
                 var lp = pose.Legs[i];
                 Quaternion hip = pose.PelvisRotation * lp.Hip, knee = hip * lp.Knee;
                 var (at, rot, section) = b.Joint switch
@@ -205,12 +205,18 @@ public static class MechPoseSolver
                     BodyJoint.Elbow => (pose.ElbowWorldPositions[i], pose.ElbowWorldRotations[i], left ? MechSection.ArmLeft : MechSection.ArmRight),
                     BodyJoint.Hip => (lp.HipWorld, hip, left ? MechSection.LegLeft : MechSection.LegRight),
                     BodyJoint.Knee => (lp.KneeWorld, knee, left ? MechSection.LegLeft : MechSection.LegRight),
+                    BodyJoint.Hock => (lp.HockWorld, knee * lp.Hock, left ? MechSection.LegLeft : MechSection.LegRight),
+                    BodyJoint.Head => (headPos, headRot, MechSection.Cockpit),
                     _ => (lp.AnkleWorld, knee * lp.Hock * lp.Ankle, left ? MechSection.LegLeft : MechSection.LegRight),
                 };
+                if (b.Explicit) section = b.Section;
                 pose.HitBoxes[next++] = new HitBox { Section = section, Center = at + Vector3.Transform(local, rot), Rotation = rot, HalfExtents = 0.5f * b.Size };
             }
         }
     }
+
+    /// <summary>How many boxes a body box makes: two when it is mirrored onto both sides of a paired joint.</summary>
+    private static int Sides(in BodyBox b) => b.Joint is BodyJoint.Torso or BodyJoint.Head || b.Side != 0 || b.Explicit ? 1 : 2;
 
     /// <summary>Torso spheres as fractions of <see cref="MechChassis.TorsoHitRadius"/>: the centre's radius, the side
     /// torsos' radius and their sideways offset from the centre.</summary>

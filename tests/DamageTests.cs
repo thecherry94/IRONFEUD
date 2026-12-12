@@ -196,7 +196,7 @@ public class DamageTests
     {
         var chassis = MechChassis.Medium();
         var damage = MechDamage.Create(chassis);
-        damage.Apply(MechSection.ArmLeft, 100f);
+        damage.Apply(MechSection.ArmLeft, 10f * chassis.ArmHp); // far more than the arm has
         damage.Apply(MechSection.Torso, 30f);
 
         var sim = NewSim(damage);

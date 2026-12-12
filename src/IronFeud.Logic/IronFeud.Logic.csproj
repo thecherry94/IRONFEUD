@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Hit volumes derived from the mech models by the Blender build (art/mechkit/hitdata.py): see Mech/HitData.cs. -->
+    <EmbeddedResource Include="../../art/hitdata/*.json" LogicalName="hitdata/%(Filename).json" />
+  </ItemGroup>
 </Project>

@@ -70,6 +70,7 @@ dotnet test tests/ --filter AiDuels --logger "console;verbosity=detailed"   # he
 IRONFEUD_RIGEXPORT=1 dotnet test tests/ --filter RigData              # chassis -> art/rigdata/*.json (a test fails when stale)
 tools/blender.sh --background --python art/build.py -- harrow --review --export   # build, validate, review sheets (art/out/harrow/), assets/mechs/harrow.glb
 tools/blender.sh --background --python art/tests/run.py              # mechkit tests, run inside Blender
+tools/refit.sh [--blockout] [chassis ...]                         # rebuild models and all that derives from them: glb, hit volumes (art/hitdata), rig data, import, fit numbers
 python3 art/roster.py                                              # how alike the chassis look: silhouette overlap of every pair (fails above 0.62)
 tools/capture.sh <name> [-- --boxes]; tools/capture.sh compare <a> <b>   # in-engine line-up + parade stills (art/out/captures/)
 # --strip=ArmLeft,TorsoRight,LegLeft,Cockpit starts every mech with those sections destroyed (damage looks).
