@@ -72,7 +72,7 @@ def barrel(radius, length, name, segments=14):
 
 
 def plantigrade_legs(rig, thigh=(1.9, 2.0), knee=(1.45, 1.0), shin_top=(1.35, 1.0), shin_bottom=(1.8, 1.75), foot_width=2.3,
-                     hip_radius=0.95):
+                     hip_radius=0.95, hip_length=None):
     """Massive legs: a thigh as thick as an arm housing, a shin that flares toward the ankle, a slab foot.
 
     Every joint carries something round about its axis (hip and knee drums, an ankle ball), and the armoured segments
@@ -84,7 +84,7 @@ def plantigrade_legs(rig, thigh=(1.9, 2.0), knee=(1.45, 1.0), shin_top=(1.35, 1.
     foot = rig.data["foot"]
     toe, heel, h = foot["toe"], foot["heel"], foot["ankleHeight"]
 
-    both(rig, "HipL", "LegLeft", "hip_drum", lambda: prims.drum(hip_radius, thigh[0] + 1.0, 12, "hip"))  # long enough to socket into the pelvis
+    both(rig, "HipL", "LegLeft", "hip_drum", lambda: prims.drum(hip_radius, hip_length or thigh[0] + 1.0, 12, "hip"))  # long enough to socket into the pelvis
     # Thigh: from under the hip drum to 0.65 m above the knee joint; both taper toward the knee and keep to its front, so the leg can fold
     # without the calf driving into the back of the thigh.
     plated(rig, "HipL", "LegLeft", "thigh", prims.tapered_box(knee, thigh, l1 - 0.95, "thigh", top_offset=(0, -0.3), chamfer=0.14),
