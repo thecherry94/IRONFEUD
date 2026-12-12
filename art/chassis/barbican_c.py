@@ -1,6 +1,7 @@
 """Barbican gate-1 variant C, "hammerhead": a wide beam carried across truss legs. The hull is a horizontal bar with
 the cockpit in a prow that pushes forward from its middle; there are no arms: a gun pod turns on a drum at each end
-of the beam. From the front it is a T. It reads as a gun battery on legs."""
+of the beam, carrying the siege cannon and the heavy laser at shoulder height. The two lasers sit under the prow as a
+chin battery and the small laser on its roof. From the front it is a T. It reads as a gun battery on legs."""
 from mechkit import prims
 
 import weapons
@@ -13,7 +14,10 @@ BEVEL = 0.0
 RIG_OVERRIDES = {
     "L1": 2.75, "L2": 2.85, "HipWidth": 2.4, "TorsoBaseY": 0.8, "TorsoY": 1.1,
     "HeadOffset": [0.0, 2.45, -3.45], "ShoulderOffset": [5.45, 2.4, 0.0], "ElbowOffset": [0.95, 0.0, -0.3],
-    "Mounts": {0: [0.0, 0.0, -2.75], 1: [0.0, 0.35, -2.75], 5: [0.0, -0.6, -2.75], 2: [-1.0, 1.55, -3.5], 3: [1.0, 1.55, -3.5], 4: [3.2, 3.72, 0.6]},
+    # Cannon and heavy laser in the end pods (high); both lasers under the prow, the small laser on its roof; the
+    # rack on the left beam.
+    "MountAt": {2: "Centre", 3: "Centre", 5: "Centre"},
+    "Mounts": {0: [0.0, 0.0, -2.75], 1: [0.0, 0.0, -2.75], 2: [-0.8, 1.5, -3.5], 3: [0.8, 1.5, -3.5], 5: [0.0, 3.45, -2.3], 4: [-3.2, 3.72, 0.6]},
 }
 
 

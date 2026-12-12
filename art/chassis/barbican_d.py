@@ -1,6 +1,7 @@
 """Barbican gate-1 variant D, "ape": all shoulders and arms on short heavy legs. The chest rises to a hump either side
 of a small sunk head; the arms hang from ball shoulders far below the hips' height, each ending in a gauntlet of a
-forearm as big as a leg. It reads as something that will hit you."""
+forearm as big as a leg: the siege cannon in the right one, the heavy and small lasers in the left, all carried low at
+hip height. The two lasers sit high on the shoulder humps. It reads as something that will hit you."""
 from mechkit import prims
 
 import weapons
@@ -13,7 +14,7 @@ BEVEL = 0.0
 RIG_OVERRIDES = {
     "L1": 2.75, "L2": 2.75, "HipWidth": 2.5, "TorsoBaseY": 0.8, "TorsoY": 0.6,
     "HeadOffset": [0.0, 3.3, -2.3], "ShoulderOffset": [5.0, 4.2, -0.3], "ElbowOffset": [0.5, -3.6, -0.5],
-    "Mounts": {0: [0.0, 0.0, -3.55], 1: [0.0, 0.4, -3.55], 5: [0.0, -0.55, -3.55], 2: [-2.2, 1.6, -2.55], 3: [2.2, 1.6, -2.55], 4: [1.6, 5.02, 1.2]},
+    "Mounts": {0: [0.0, 0.0, -3.55], 1: [0.0, 0.4, -3.55], 5: [0.0, -0.55, -3.55], 2: [-2.8, 5.05, -1.2], 3: [2.8, 5.05, -1.2], 4: [0.9, 5.02, 1.2]},
 }
 
 

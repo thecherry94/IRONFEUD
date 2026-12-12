@@ -1,8 +1,8 @@
 # Barbican, gate 1: silhouette variants (2026-12-12)
 
-Four grey blockouts, each a different answer to "what is the assault: the wall". Same loadout in all four (siege
-cannon right arm, heavy laser and small laser left arm, two chest lasers, strike rack), shown with the real weapon
-models. Every variant has its own legs, feet, joints, arms and pelvis (`barbican_kit.py`). Build one with
+Four grey blockouts, each a different answer to "what is the assault: the wall". Same weapons in all four (siege cannon, heavy laser, small laser, two lasers, strike rack), shown with the real
+weapon models, but each variant carries them differently (Philipp: "We need more weapon mounting slot variety"):
+placement is part of the design (`MechChassis.Place`). Every variant has its own legs, feet, joints, arms and pelvis (`barbican_kit.py`). Build one with
 `tools/blender.sh --background --python art/build.py -- barbican --variant a --review`.
 
 | | A bastion | B carapace | C hammerhead | D ape |
@@ -11,6 +11,7 @@ models. Every variant has its own legs, feet, joints, arms and pelvis (`barbican
 | Height / width (m) | 11.6 / 13.4 | 11.6 / 12.9 | 11.2 / 14.4 | 12.6 / 13.5 |
 | Hips at | 46 % | 45 % | 47 % | 41 % |
 | Assault envelope | fits | fits | 0.3 m under the minimum height, hips 1 % high | fits |
+| Weapons | siege cannon built into the hull, low in the right side torso; lasers in the right casemate, heavy and small laser in the left | siege cannon on top of the shell over the right shoulder; a laser shroud each arm; two lasers as a chin battery | siege cannon and heavy laser in the end pods at shoulder height; two lasers under the prow, small laser on its roof | siege cannon and heavy laser low in the gauntlets; two lasers high on the shoulder humps |
 | Arms | box casemates on trunnions | short arms under the rim, round gun shrouds | none: a gun pod on a drum at each end of the beam | ball shoulders, gauntlet forearms |
 | Legs | round thigh, skirt plate, shielded square shin | flat plate thigh, ball knee, shin narrowing downward | two-beam thigh, I-beam shin | swelling thigh, pointed knee pad, block shin |
 | Foot | round pad with toe blocks | long sled with an upturned toe | four claws in an X | cloven: two thick toes |
