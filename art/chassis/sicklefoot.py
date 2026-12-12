@@ -1,4 +1,4 @@
-"""Sicklefoot, roster blockout: an armless bird-legged scout. A long low fuselage that tapers into a tail boom, carried
+"""Sicklefoot: an armless bird-legged scout. A long low fuselage that tapers into a tail boom, carried
 level between thin bird legs mounted on its flanks; a bubble canopy on top at the front; a chin gun under the nose;
 a stub wing either side with a weapon pod at its tip; the rocket pod on its back. Sources: the armless bird-legged
 scouts."""
@@ -13,12 +13,6 @@ from chassis import roster_kit as rk
 MODEL = "Sicklefoot"
 ENVELOPE = False
 BEVEL = 0.0
-RIG_OVERRIDES = {
-    "HipWidth": 1.15,
-    "HeadOffset": [0.0, 0.95, -1.5], "ShoulderOffset": [1.55, 0.35, -0.3], "ElbowOffset": [0.45, -0.1, -0.1],
-    "MountAt": {0: "RightArm", 1: "Centre", 2: "Rack", 3: "LeftArm", 4: "ChestRight"},
-    "Mounts": {0: [0.0, 0.0, -0.75], 3: [0.0, 0.0, -0.75], 1: [0.0, -0.35, -2.2], 2: [0.0, 1.22, 1.3], 4: [0.55, 0.3, -2.75]},
-}
 
 
 def build(rig):

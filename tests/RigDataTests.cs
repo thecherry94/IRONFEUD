@@ -32,7 +32,7 @@ public class RigDataTests
 
     private static readonly MechModel[] Models =
     {
-        MechModel.Bascinet, MechModel.Sicklefoot, MechModel.Bodkin, MechModel.Brigandine, MechModel.Harrow, MechModel.Barbican,
+        MechModel.Bascinet, MechModel.Sicklefoot, MechModel.Bodkin, MechModel.Brigandine, MechModel.Harrow, MechModel.Barbican, MechModel.Pavise,
     };
 
     public static TheoryData<MechModel> Designs

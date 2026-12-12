@@ -113,7 +113,7 @@ public class WeaponGimbalTests
 
     public static TheoryData<MechModel> Designs => new()
     {
-        MechModel.Sicklefoot, MechModel.Bodkin, MechModel.Bascinet, MechModel.Brigandine, MechModel.Harrow, MechModel.Barbican,
+        MechModel.Sicklefoot, MechModel.Bodkin, MechModel.Bascinet, MechModel.Brigandine, MechModel.Harrow, MechModel.Barbican, MechModel.Pavise,
     };
 
     [Theory]

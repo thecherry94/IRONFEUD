@@ -105,7 +105,7 @@ public class NewWeaponTests
         for (int i = 0; i < 120 * 20; i++)
         {
             AimSolver.Track(shooter.Sim.Pose, shooter.Sim.Locomotion.Body, shooter.Chassis, target.Volume(MechSection.Torso).Center, ref twist, ref aim);
-            shooter.Input = new MechInput { TwistTarget = twist, AimTarget = aim, FireMask = 1u };
+            shooter.Input = new MechInput { TwistTarget = twist, AimTarget = aim, FireMask = 1u, Convergence = Vector3.Distance(shooter.Position, target.Position) };
             b.Step(H); // the target holds fire: a particle bolt fired at heat 0.99 can scram a mech on its own
             bool sd = target.Sim.Shutdown;
             if (sd && !was)

@@ -44,6 +44,7 @@ def main(argv):
     p.add_argument("--keep-blend", action="store_true")
     p.add_argument("--tile", help="write only this chassis' line-up silhouette tile to this path")
     p.add_argument("--no-validate", action="store_true")
+    p.add_argument("--blockout", action="store_true", help="with --export: export even though validation fails (a rough blockout for the engine line-up)")
     p.add_argument("--silhouette", help="write the standing front and side silhouette grids to this JSON file (see art/roster.py)")
     a = p.parse_args(argv)
 
@@ -101,7 +102,9 @@ def main(argv):
     if not failures:
         print(f"VALIDATE OK in {time.time() - t1:.1f} s")
 
-    if a.export and not failures:
+    if a.export and failures and a.blockout:
+        print(f"EXPORT as a blockout despite {len(failures)} validation failure(s)")
+    if a.export and (not failures or a.blockout):
         if a.variant:
             raise SystemExit("--export is for the chassis itself, not a variant")
         path = export.write_glb(rig, os.path.join(ROOT, "assets", "mechs", a.chassis + ".glb"))

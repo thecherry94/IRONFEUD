@@ -26,6 +26,9 @@ public enum MechModel
 
     /// <summary>Top-heavy assault fortress: stubby legs on huge feet, a wide chest, a visor slit under a brow plate.</summary>
     Barbican,
+
+    /// <summary>Heavy walker pod: a long sloped hull on reverse-knee legs, a gun turret on its back, weapon pods for arms.</summary>
+    Pavise,
 }
 
 public enum LegLayout
@@ -326,7 +329,7 @@ public sealed class MechChassis
     {
         MechModel.Sicklefoot or MechModel.Bodkin => ChassisClass.Light,
         MechModel.Bascinet or MechModel.Brigandine => ChassisClass.Medium,
-        MechModel.Harrow => ChassisClass.Heavy,
+        MechModel.Harrow or MechModel.Pavise => ChassisClass.Heavy,
         MechModel.Barbican => ChassisClass.Assault,
         _ => throw new ArgumentOutOfRangeException(nameof(model)),
     };
@@ -342,6 +345,7 @@ public sealed class MechChassis
         MechModel.Bodkin => BodkinBody(),
         MechModel.Brigandine => BrigandineBody(),
         MechModel.Harrow => HarrowBody(),
+        MechModel.Pavise => PaviseBody(),
         MechModel.Barbican => BarbicanBody(),
         _ => throw new ArgumentOutOfRangeException(nameof(model)),
     };
@@ -355,6 +359,9 @@ public sealed class MechChassis
         switch (model)
         {
             case MechModel.Bodkin:
+                // Both chest guns sit under the windscreen, in the centre torso.
+                c.Move(Hardpoint.ChestLeft, 0, Hardpoint.Centre, c.ChestMountLeft / c.Scale);
+                c.Move(Hardpoint.ChestRight, 0, Hardpoint.Centre, c.ChestMountRight / c.Scale);
                 // The roster's best jumper and widest twist; fragile legs, a small reactor that runs hot.
                 // Later: mid-air heading change, landing strikes (melee).
                 c.TwistMax = 2.0f;
@@ -368,11 +375,30 @@ public sealed class MechChassis
                 // Arms ride high under the shoulder bar: when its eyes clear a crest, so do its guns, with little torso
                 // showing. Particle cannon and autocannon (the hull-down shooter's long, fast guns).
                 c.SetWeapons(WeaponSpec.ParticleCannon, WeaponSpec.Autocannon);
+                // Two guns in each arm, one over the other: the chest guns move under the arm guns.
+                c.Move(Hardpoint.ChestLeft, 0, Hardpoint.LeftArm, c.ChestMountLeft / c.Scale);
+                c.Move(Hardpoint.ChestRight, 0, Hardpoint.RightArm, c.ChestMountRight / c.Scale);
                 // Its particle cannon runs hot: better sinks keep it out of the running-hot band (without them a
                 // brawling Brigandine lost the shipped 1v1 28-12 once running hot cost speed and aim).
                 c.HeatDissipation += 0.0025f;
                 break;
+            case MechModel.Pavise:
+                // The main gun rides in the turret on its back (centre torso); the pods carry the second gun and the
+                // first chest gun; the other chest gun sits under the nose.
+                c.Move(Hardpoint.ChestRight, 0, Hardpoint.Centre, c.ChestMountRight / c.Scale);
+                c.Move(Hardpoint.RightArm, 0, Hardpoint.Centre, new Vector3(0f, 3.435f, 0.35f));
+                c.Move(Hardpoint.ChestLeft, 0, Hardpoint.RightArm, c.RightArmMount / c.Scale);
+                c.TwistMax = 1.3f;
+                c.StabilityMax *= 1.1f;
+                break;
+            case MechModel.Sicklefoot:
+                // No arms: the left-arm weapon is the chin gun under the nose; a pod on each stub wing.
+                c.Move(Hardpoint.LeftArm, 0, Hardpoint.Centre, c.ChestMountLeft / c.Scale);
+                c.Move(Hardpoint.ChestLeft, 0, Hardpoint.LeftArm, c.LeftArmMount / c.Scale);
+                break;
             case MechModel.Harrow:
+                // The first chest gun sits in the belly, on the centre line.
+                c.Move(Hardpoint.ChestLeft, 0, Hardpoint.Centre, c.ChestMountLeft / c.Scale);
                 // Slow, narrow twist (lights inside its arc are safe), quick off the mark, a heavy front, hard to stagger.
                 // Later: cover breaking, shoves, thin rear plate.
                 c.TwistMax = 1.25f;
@@ -535,7 +561,7 @@ public sealed class MechChassis
         L2 = 3.0f,
         L3 = 1.9f,
         AnkleHeight = 0.35f,
-        HipWidth = 1.45f,
+        HipWidth = 1.6f,
         HipRootY = -0.1f,
         StanceExtension = 0.72f,
         ToeLength = 1.0f,
@@ -543,26 +569,27 @@ public sealed class MechChassis
 
         TorsoBaseY = 0.45f,
         TorsoY = 0.55f,
-        ShoulderOffset = new Vector3(2.05f, 0.75f, -0.7f),
-        ElbowOffset = new Vector3(0.5f, -0.15f, 0f),
+        ShoulderOffset = new Vector3(2.153f, 0.486f, -0.417f),
+        ElbowOffset = new Vector3(0.625f, -0.139f, -0.139f),
         AimOriginY = 0.9f,
-        HeadOffset = new Vector3(0f, 0.55f, -2.75f),
+        HeadOffset = new Vector3(0f, 1.319f, -2.083f),
         ArmSwing = 0.25f,
         TwistMax = 1.9f,
 
-        RightArmMount = new Vector3(0f, 0f, -2.4f),
-        LeftArmMount = new Vector3(0f, 0.05f, -1.9f),
+        RightArmMount = new Vector3(0f, 0f, -1.042f),
+        LeftArmMount = new Vector3(0f, 0f, -1.042f),
 
-        ChestMountLeft = new Vector3(-0.9f, 0.45f, -2.55f),
-        ChestMountRight = new Vector3(0.9f, 0.45f, -2.55f),
+        ChestMountLeft = new Vector3(0f, -0.486f, -3.056f),
+        ChestMountRight = new Vector3(0.764f, 0.417f, -3.819f),
         TorsoHitOffset = new Vector3(0f, 0.9f, -0.4f),
-        TorsoHitRadius = 2.2f,
-        ArmHitOffset = new Vector3(0f, 0f, -1.3f),
-        ArmHitRadius = 1.15f,
-        CockpitHitOffset = new Vector3(0f, 0.1f, -0.8f),
+        TorsoHitRadius = 2f,
+        ArmHitOffset = new Vector3(0f, 0f, -0.3f),
+        ArmHitRadius = 0.8f,
+        CockpitHitOffset = new Vector3(0f, 0.2f, -0.3f),
         CockpitHitRadius = 0.08f, // its head juts out of the torso sphere: no shield round the canopy, so a smaller window
         ShoulderCover = System.Array.Empty<ShoulderPlate>(), // weapon pods on bare pylons: nothing screens the hull
         CollapseDrop = 2.8f,
+        TorsoMount = new Vector3(0.35f, 1.694f, 1.806f),
     };
 
     /// <summary>
@@ -576,7 +603,7 @@ public sealed class MechChassis
         L2 = 3.3f,
         L3 = 2.1f,
         AnkleHeight = 0.35f,
-        HipWidth = 1.25f,
+        HipWidth = 1.18f,
         HipRootY = -0.1f,
         StanceExtension = 0.74f,
         ToeLength = 1.05f,
@@ -584,24 +611,24 @@ public sealed class MechChassis
 
         TorsoBaseY = 0.45f,
         TorsoY = 0.5f,
-        ShoulderOffset = new Vector3(1.75f, 1.55f, -0.1f),
-        ElbowOffset = new Vector3(0.3f, -1.5f, 0f),
+        ShoulderOffset = new Vector3(2.083f, 1.806f, -0.139f),
+        ElbowOffset = new Vector3(0.347f, -1.25f, 0f),
         AimOriginY = 1.1f,
-        HeadOffset = new Vector3(0f, 1.45f, -1.05f),
+        HeadOffset = new Vector3(0f, 0.764f, -2.569f),
         ArmSwing = 0.6f,
 
-        RightArmMount = new Vector3(0f, 0f, -1.9f),
-        LeftArmMount = new Vector3(0f, 0f, -1.9f),
-        TorsoMount = new Vector3(0.95f, 2.25f, 0.4f),
+        RightArmMount = new Vector3(0f, -0.139f, -0.694f),
+        LeftArmMount = new Vector3(0f, 0.347f, -0.972f),
+        TorsoMount = new Vector3(0.35f, 3.222f, 0.694f),
 
-        ChestMountLeft = new Vector3(-0.75f, 0.45f, -1.4f),
-        ChestMountRight = new Vector3(0.75f, 0.45f, -1.4f),
-        TorsoHitOffset = new Vector3(0f, 1.0f, 0f),
-        TorsoHitRadius = 1.95f,
-        ArmHitOffset = new Vector3(0f, 0f, -1.4f),
-        ArmHitRadius = 1.0f,
+        ChestMountLeft = new Vector3(-0.625f, 0.861f, -2.639f),
+        ChestMountRight = new Vector3(0.625f, 0.861f, -2.639f),
+        TorsoHitOffset = new Vector3(0f, 1.9f, -0.4f),
+        TorsoHitRadius = 1.9f,
+        ArmHitOffset = new Vector3(0f, 0f, -0.6f),
+        ArmHitRadius = 0.8f,
         LegsHitRadius = 1.8f,
-        CockpitHitOffset = new Vector3(0f, 0.05f, -0.6f),
+        CockpitHitOffset = new Vector3(0f, 1.6f, 0.3f),
         CockpitHitRadius = 0.09f,
         ShoulderCover = System.Array.Empty<ShoulderPlate>(),
         CollapseDrop = 2.7f,
@@ -614,38 +641,27 @@ public sealed class MechChassis
     /// </summary>
     private static MechChassis BascinetBody() => new()
     {
-        HipWidth = 1.45f,
-        TorsoY = 0.45f,
-        ShoulderOffset = new Vector3(2.55f, 1.95f, -0.1f),
-        ElbowOffset = new Vector3(0.3f, -1.9f, -0.1f),
-        HeadOffset = new Vector3(0f, 2.3f, -1.05f),
-        RightArmMount = new Vector3(0f, -0.62f, -0.7f), // the cannon hangs under the forearm
-        LeftArmMount = new Vector3(0f, -0.55f, -1.0f),
-        TorsoMount = new Vector3(0.35f, 2.84f, 0.45f), // the rack behind the head, right of centre (the right side torso)
-        ChestMountLeft = new Vector3(-0.95f, 1.0f, -1.42f),
-        ChestMountRight = new Vector3(0.95f, 1.0f, -1.42f),
+        HipWidth = 1.15f,
+        TorsoY = 0.55f,
+        ShoulderOffset = new Vector3(2.15f, 2.45f, 0f),
+        ElbowOffset = new Vector3(0.25f, -1.9f, -0.1f),
+        HeadOffset = new Vector3(0f, 3.3f, -0.3f),
+        RightArmMount = new Vector3(0f, -0.57f, -0.47f),
+        LeftArmMount = new Vector3(0f, 0.5f, -0.9f),
+        TorsoMount = new Vector3(0.35f, 3.15f, 1.6f),
+        ChestMountLeft = new Vector3(-0.75f, 1.9f, -1f),
+        ChestMountRight = new Vector3(0.6f, 0.7f, -0.75f),
         // The shoulder yokes and nacelles are part of the torso: nothing rides the arms.
         ShoulderCover = System.Array.Empty<ShoulderPlate>(),
         // A slim body: small section spheres as a core, boxes fitted to the model's blocks (measured from
         // assets/mechs/bascinet.glb) for the open legs, the strut arms, the yokes and the nacelles.
-        TorsoHitOffset = new Vector3(0f, 1.3f, -0.1f),
-        TorsoHitRadius = 2.0f,
-        ArmHitOffset = new Vector3(0f, -0.1f, -1.2f),
-        ArmHitRadius = 0.6f,
-        LegsHitRadius = 1.1f,
-        CockpitHitOffset = new Vector3(0f, 0.12f, -0.72f),
-        BodyBoxes = new[]
-        {
-            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoLeft, Center = new Vector3(-2.30f, 2.52f, 0f), Size = new Vector3(1.46f, 0.96f, 1.66f) },
-            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoRight, Center = new Vector3(2.30f, 2.52f, 0f), Size = new Vector3(1.46f, 0.96f, 1.66f) },
-            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoLeft, Center = new Vector3(-1.80f, 2.26f, 1.15f), Size = new Vector3(1.5f, 3.0f, 1.6f) },
-            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoRight, Center = new Vector3(1.80f, 2.26f, 1.15f), Size = new Vector3(1.5f, 3.0f, 1.6f) },
-            new BodyBox { Joint = BodyJoint.Shoulder, Center = new Vector3(-0.03f, -0.52f, 0f), Size = new Vector3(0.9f, 2.2f, 1.0f) },
-            new BodyBox { Joint = BodyJoint.Elbow, Center = new Vector3(-0.03f, -0.08f, -1.19f), Size = new Vector3(0.76f, 1.04f, 3.18f) },
-            new BodyBox { Joint = BodyJoint.Hip, Center = new Vector3(0f, -1.6f, -0.15f), Size = new Vector3(1.25f, 2.5f, 0.85f) },
-            new BodyBox { Joint = BodyJoint.Knee, Center = new Vector3(0f, -1.7f, 0.19f), Size = new Vector3(0.95f, 2.6f, 1.69f) },
-            new BodyBox { Joint = BodyJoint.Ankle, Center = new Vector3(-0.03f, -0.1f, -0.33f), Size = new Vector3(1.53f, 1.04f, 2.75f) },
-        },
+        TorsoHitOffset = new Vector3(0f, 1.6f, 0f),
+        TorsoHitRadius = 2.1f,
+        ArmHitOffset = new Vector3(0f, 0f, -1f),
+        ArmHitRadius = 0.9f,
+        LegsHitRadius = 1.6f,
+        CockpitHitOffset = new Vector3(0f, 0.1f, -0.45f),
+        CockpitHitRadius = 0.075f, // the helmet stands clear of the torso: a smaller window, as on the Sicklefoot
     };
 
     /// <summary>
@@ -656,30 +672,74 @@ public sealed class MechChassis
     {
         L1 = 3.3f,
         L2 = 3.4f,
-        HipWidth = 1.5f,
-        TorsoBaseY = 0.5f,
+        HipWidth = 1.55f,
+        TorsoBaseY = 0.55f,
         TorsoY = 0.55f,
-        ShoulderOffset = new Vector3(2.5f, 2.75f, 0.2f),
-        ElbowOffset = new Vector3(0.35f, -1.6f, 0f),
-        AimOriginY = 2.1f,
-        HeadOffset = new Vector3(0f, 2.15f, -1.15f),
-        ArmSwing = 0.8f,
+        ShoulderOffset = new Vector3(2.75f, 2.35f, 0f),
+        ElbowOffset = new Vector3(0.5f, 0f, -0.3f),
+        AimOriginY = 2f,
+        HeadOffset = new Vector3(0f, 3.25f, -0.55f),
+        ArmSwing = 0.3f,
 
-        RightArmMount = new Vector3(0f, 0.15f, -2f),
-        LeftArmMount = new Vector3(0f, 0.15f, -2f),
-        TorsoMount = new Vector3(-1.4f, 3.3f, 0.5f),
+        RightArmMount = new Vector3(0f, 0.4f, -1.35f),
+        LeftArmMount = new Vector3(0f, 0.4f, -1.35f),
+        TorsoMount = new Vector3(0.35f, 2.6f, 1.15f),
         PointDefenseMount = new Vector3(1.4f, 3.2f, 0.6f),
 
-        ChestMountLeft = new Vector3(-1.0f, 0.6f, -1.3f),
-        ChestMountRight = new Vector3(1.0f, 0.6f, -1.3f),
-        TorsoHitOffset = new Vector3(0f, 1.25f, 0f),
-        TorsoHitRadius = 2.3f,
-        ArmHitOffset = new Vector3(0f, 0f, -1.6f),
-        ArmHitRadius = 1.3f,
-        CockpitHitOffset = new Vector3(0f, 0f, -0.55f),
-        CockpitHitRadius = 0.11f,
+        ChestMountLeft = new Vector3(0f, -0.42f, -1.35f),
+        ChestMountRight = new Vector3(0f, -0.42f, -1.35f),
+        TorsoHitOffset = new Vector3(0f, 1.5f, 0f),
+        TorsoHitRadius = 2.2f,
+        ArmHitOffset = new Vector3(0f, 0f, -0.2f),
+        ArmHitRadius = 1.1f,
+        CockpitHitOffset = new Vector3(0f, 0.1f, -0.45f),
+        CockpitHitRadius = 0.08f, // the dome stands clear on top of the barrel
         ShoulderCover = System.Array.Empty<ShoulderPlate>(),
         CollapseDrop = 2.5f,
+    };
+
+    /// <summary>
+    /// Pavise at reference size (added 2026-12-12; the "prow" variant kept from Harrow's first gate): a walker pod. A
+    /// long hull carried forward of the hips on reverse-knee legs, its front a sloped prow with a glazed top; a gun
+    /// turret on its back; a weapon pod on a drum either side instead of arms.
+    /// </summary>
+    private static MechChassis PaviseBody() => new()
+    {
+        Legs = LegLayout.Digitigrade,
+        L1 = 2.3f,
+        L2 = 2.9f, // a long shin, as on the Sicklefoot: with thigh and shin equal the knee folded past its limit on rough ground
+        L3 = 2.0f,
+        AnkleHeight = 0.7f,
+        HipWidth = 2.0f,
+        HipRootY = -0.15f,
+        StanceExtension = 0.8f, // stands tall on its reverse knees: at 0.72 the knees folded past their limit on rough ground
+        ToeLength = 2.17f,
+        HeelLength = 0.96f,
+
+        TorsoBaseY = 0.61f,
+        TorsoY = 0.48f,
+        ShoulderOffset = new Vector3(2.65f, 1.17f, -0.52f),
+        ElbowOffset = new Vector3(0.65f, -0.22f, 0f),
+        AimOriginY = 1.3f,
+        HeadOffset = new Vector3(0f, 1.96f, -2.61f),
+        ArmSwing = 0.2f,
+
+        RightArmMount = new Vector3(0f, 0.087f, -1.74f),
+        LeftArmMount = new Vector3(0f, 0.087f, -1.74f),
+        TorsoMount = new Vector3(0.35f, 2.96f, 1.65f), // the rack on the rear deck
+        PointDefenseMount = new Vector3(-1.2f, 2.4f, 1.2f),
+
+        ChestMountLeft = new Vector3(0f, 0.39f, -3.83f),
+        ChestMountRight = new Vector3(0f, 0.39f, -3.83f),
+        TorsoHitOffset = new Vector3(0f, 1.3f, -0.4f),
+        TorsoHitRadius = 2.6f,
+        ArmHitOffset = new Vector3(0f, 0f, -0.2f),
+        ArmHitRadius = 1.2f,
+        LegsHitRadius = 2.1f,
+        CockpitHitOffset = new Vector3(0f, 0f, 0f),
+        CockpitHitRadius = 0.1f,
+        ShoulderCover = System.Array.Empty<ShoulderPlate>(),
+        CollapseDrop = 2.4f,
     };
 
     /// <summary>
@@ -694,58 +754,43 @@ public sealed class MechChassis
         L1 = 2.7f,
         L2 = 2.83f,
         AnkleHeight = 0.7f,
-        HipWidth = 1.78f, // a wider stance put each foot on very different ground in craters (8 % of planted feet off target)
+        HipWidth = 1.52f,
         HipRootY = -0.2f,
         StanceExtension = 0.75f, // crouched deep in its legs: shorter, straighter legs left too little bend for trenches
         ToeLength = 1.9f,
         HeelLength = 1.25f,
 
-        TorsoBaseY = 0.65f,
-        TorsoY = 0.52f,
-        ShoulderOffset = new Vector3(2.91f, 2.39f, 0f),
-        ElbowOffset = new Vector3(0.435f, -1.83f, 0f),
+        TorsoBaseY = 0.696f,
+        TorsoY = 0.609f,
+        ShoulderOffset = new Vector3(3.043f, 2.348f, 0f),
+        ElbowOffset = new Vector3(0.304f, -2f, 0.087f),
         AimOriginY = 1.3f,
-        HeadOffset = new Vector3(-0.83f, 2.65f, -1.17f), // the cockpit sits left of centre, away from the gun arm
+        HeadOffset = new Vector3(0f, 3.26f, -0.652f),
         // A gun platform: it carries the cannon a little steadier than its class. With the reference values the taller
         // torso and long gun arm swayed the shoulders 0.76 m and swung the gun arm 23 degrees per step.
-        ArmSwing = 0.3f,
+        ArmSwing = 0.5f,
         TorsoSwing = 0.9f,
         HipSway = 0.85f,
         ArmKick = 0.8f,
 
-        RightArmMount = new Vector3(0.43f, 1.65f, -1.74f), // the cannon rides high on the gun arm, outboard of the elbow
-        LeftArmMount = new Vector3(-0.39f, 1.13f, -1.83f), // the laser rides on top of the forearm, outboard
-        TorsoMount = new Vector3(-1.45f, 3.95f, -0.25f), // the rack high on the left of the back, balancing the gun
+        RightArmMount = new Vector3(0f, 0f, -1.13f),
+        LeftArmMount = new Vector3(0f, 0.652f, -1.043f),
+        TorsoMount = new Vector3(-2.87f, 4.348f, 0.609f),
         PointDefenseMount = new Vector3(0f, 2.2f, 0.9f),
 
-        ChestMountLeft = new Vector3(-1.39f, 0.81f, -1.64f),
-        ChestMountRight = new Vector3(1.39f, 0.81f, -1.64f),
-        TorsoHitOffset = new Vector3(0f, 1.1f, 0f),
+        ChestMountLeft = new Vector3(0f, 0.435f, -1.609f),
+        ChestMountRight = new Vector3(1.13f, 0.174f, -1.391f),
+        TorsoHitOffset = new Vector3(0f, 1.7f, 0f),
         TorsoHitRadius = 2.6f,
         // The limbs' spheres shrink to a core inside the model (the forearm, the knee): the boxes below carry the shape.
-        ArmHitOffset = new Vector3(0f, 0.1f, -1.45f),
-        ArmHitRadius = 0.95f,
-        LegsHitRadius = 1.5f,
-        CockpitHitOffset = new Vector3(0f, 0f, -0.55f),
+        ArmHitOffset = new Vector3(0f, 0f, -1.3f),
+        ArmHitRadius = 1.1f,
+        LegsHitRadius = 2.1f,
+        CockpitHitOffset = new Vector3(0f, 0.05f, -0.75f),
         CockpitHitRadius = 0.1f,
         // The shoulder housings are part of the torso now (fixed over the arm's ball joint), and the limbs are boxes
         // fitted to the model's blocks (measured from assets/mechs/harrow.glb, at reference size).
         ShoulderCover = System.Array.Empty<ShoulderPlate>(),
-        // The housings soak hits for the side torsos: without their plate the side torsos fell (and their ammunition
-        // cooked off) three times as often in lance games (0.13 -> 0.44 a game over 80 games).
-        SideTorsoArmour = 1.4f,
-        BodyBoxes = new[]
-        {
-            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoLeft, Center = new Vector3(-3.00f, 2.93f, 0.33f), Size = new Vector3(1.66f, 1.13f, 2.01f) },
-            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoRight, Center = new Vector3(3.13f, 3.17f, 0.78f), Size = new Vector3(2.40f, 1.69f, 2.63f) },
-            new BodyBox { Joint = BodyJoint.Shoulder, Side = -1, Center = new Vector3(-0.35f, -1.12f, 0f), Size = new Vector3(0.96f, 1.20f, 1.04f) },
-            new BodyBox { Joint = BodyJoint.Shoulder, Side = 1, Center = new Vector3(0.43f, -1.20f, 0f), Size = new Vector3(1.00f, 1.12f, 1.08f) },
-            new BodyBox { Joint = BodyJoint.Elbow, Side = -1, Center = new Vector3(-0.39f, 0.09f, -1.44f), Size = new Vector3(1.27f, 1.44f, 2.42f) },
-            new BodyBox { Joint = BodyJoint.Elbow, Side = 1, Center = new Vector3(0.43f, 0.86f, -1.54f), Size = new Vector3(1.44f, 2.58f, 2.55f) }, // forearm and gun cradle
-            new BodyBox { Joint = BodyJoint.Hip, Center = new Vector3(0f, -1.20f, -0.07f), Size = new Vector3(1.68f, 2.01f, 1.73f) },
-            new BodyBox { Joint = BodyJoint.Knee, Center = new Vector3(0f, -0.70f, -0.10f), Size = new Vector3(1.66f, 2.57f, 1.72f) },
-            new BodyBox { Joint = BodyJoint.Ankle, Center = new Vector3(0f, -0.47f, -0.32f), Size = new Vector3(2.14f, 0.60f, 3.29f) },
-        },
         CollapseDrop = 2.2f,
     };
 

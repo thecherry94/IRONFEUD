@@ -73,7 +73,7 @@ public partial class Main : Node3D
     /// </summary>
     private static readonly (ChassisClass Class, MechModel Model, float Radius)[] ParadeLanes =
     {
-        (ChassisClass.Assault, MechModel.Barbican, 100f), (ChassisClass.Heavy, MechModel.Harrow, 126f),
+        (ChassisClass.Assault, MechModel.Barbican, 100f), (ChassisClass.Heavy, MechModel.Harrow, 126f), (ChassisClass.Heavy, MechModel.Pavise, 139f),
         (ChassisClass.Medium, MechModel.Brigandine, 152f), (ChassisClass.Medium, MechModel.Bascinet, 178f),
         (ChassisClass.Light, MechModel.Bodkin, 208f), (ChassisClass.Light, MechModel.Sicklefoot, 238f),
     };

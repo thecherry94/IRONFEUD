@@ -1,4 +1,4 @@
-"""Brigandine, roster blockout (second take: the tower and crossbar was "way too blocky"): a gun platform with round
+"""Brigandine (second take: the tower and crossbar was "way too blocky"): a gun platform with round
 forms. A barrel of a torso; a round housing at each shoulder with a gun arm turning on it, each arm one long shroud
 carrying two guns one over the other at the top of the machine; a domed head with a visor band and a sensor fin behind
 it; rounded legs with flared shins on splayed feet. Sources: the gun-arm platforms."""
@@ -13,12 +13,6 @@ from chassis import roster_kit as rk
 MODEL = "Brigandine"
 ENVELOPE = False
 BEVEL = 0.0
-RIG_OVERRIDES = {
-    "HipWidth": 1.55, "TorsoBaseY": 0.55, "TorsoY": 0.55,
-    "HeadOffset": [0.0, 3.25, -0.55], "ShoulderOffset": [2.75, 2.35, 0.0], "ElbowOffset": [0.5, 0.0, -0.3],
-    "MountAt": {0: "RightArm", 1: "LeftArm", 2: "Rack", 3: "LeftArm", 4: "RightArm"},
-    "Mounts": {0: [0.0, 0.4, -1.35], 4: [0.0, -0.42, -1.35], 1: [0.0, 0.4, -1.35], 3: [0.0, -0.42, -1.35], 2: [0.0, 2.6, 1.15]},
-}
 
 
 def build(rig):

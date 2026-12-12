@@ -1,33 +1,16 @@
-"""The "prow" walker pod: a gate-1 Harrow variant Philipp wants kept for a NEW chassis ("B is also very good design.
-Keep it for a new one."). Builds against Harrow rig data with overrides until that chassis exists.
-
-A long fuselage carried forward of the hips on reverse-knee legs, its front a thick sloped glacis (the heavy front),
-the cockpit a slit at the top of the prow. No arms as such: a weapon pod on a trunnion either side carries the cannon
-and the laser, and the missile rack sits on the rear deck. Low, long and nose-heavy: it reads as a gun platform that
-leans into its target.
-
-This plan breaks the heavy envelope on purpose (walker pods are leggy and low); if it is picked, the envelope gets a
-walker-pod row. It also changes the leg layout, so it needs the largest gait re-fit of the four.
-"""
+"""Pavise, heavy: a walker pod (the "prow" variant Philipp kept from Harrow's first gate; a chassis of its own since
+2026-12-12). A long fuselage carried forward of the hips on reverse-knee legs, its front a thick sloped glacis with a
+glazed top; a gun turret on its back; a weapon pod on a trunnion either side instead of arms; the rack on the rear
+deck. Blockout: grey masses only."""
 from mechkit import prims
 
 import weapons
 from chassis import harrow_kit as kit
 from chassis.bascinet_kit import upright as bk_upright
 
-MODEL = "Harrow"
+MODEL = "Pavise"
 ENVELOPE = False
 BEVEL = 0.0
-RIG_OVERRIDES = {
-    "LegsFrom": "Sicklefoot", "L1": 2.9, "L2": 2.9, "L3": 2.3, "HipWidth": 2.3, "AnkleHeight": 0.8, "ToeLength": 2.5, "HeelLength": 1.1,
-    "TorsoBaseY": 0.7, "TorsoY": 0.55,
-    "ShoulderOffset": [3.05, 1.35, -0.6], "ElbowOffset": [0.75, -0.25, 0.0],
-    "HeadOffset": [0.0, 2.25, -3.0],
-    # Roster blockout (2026-12-12): the cannon in a turret on the back, a laser in each side pod, the machine gun under the
-    # nose, the rack on the rear deck. (It still borrows Harrow's loadout until the chassis has its own data.)
-    "MountAt": {0: "Centre", 1: "LeftArm", 3: "RightArm", 2: "Rack", 4: "Centre"},
-    "Mounts": {0: [0.0, 3.95, 0.4], 1: [0.0, 0.1, -2.0], 3: [0.0, 0.1, -2.0], 2: [0.0, 3.4, 1.9], 4: [0.0, 0.45, -4.4]},
-}
 
 
 def build(rig):

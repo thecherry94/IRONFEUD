@@ -67,7 +67,7 @@ public class MotionTests
         var medium = Walk(MechModel.Bascinet, out _);
         var heavy = Walk(MechModel.Harrow, out _);
         Assert.True(heavy.TorsoYawDeg < medium.TorsoYawDeg - 0.5f, $"heavy {heavy.TorsoYawDeg:0.0} deg vs medium {medium.TorsoYawDeg:0.0}");
-        foreach (var model in new[] { MechModel.Sicklefoot, MechModel.Bodkin, MechModel.Bascinet, MechModel.Brigandine, MechModel.Harrow, MechModel.Barbican })
+        foreach (var model in new[] { MechModel.Sicklefoot, MechModel.Bodkin, MechModel.Bascinet, MechModel.Brigandine, MechModel.Harrow, MechModel.Barbican, MechModel.Pavise })
         {
             var walk = Walk(model, out var c);
             Assert.True(walk.TorsoYawDeg > 3f, $"{model}: the torso barely moves ({walk.TorsoYawDeg:0.0} deg)");

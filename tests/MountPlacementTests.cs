@@ -70,7 +70,7 @@ public class MountPlacementTests
         var c = MechChassis.Design(MechModel.Harrow);
         int rack = System.Array.FindIndex(c.Loadout, m => m.At == Hardpoint.Rack);
         c.Place(rack, Hardpoint.Rack, new Vector3(1.5f, 3.9f, 0.2f));
-        int chest = System.Array.FindIndex(c.Loadout, m => m.At == Hardpoint.ChestLeft);
+        int chest = System.Array.FindIndex(c.Loadout, m => m.At == Hardpoint.ChestRight);
         c.Place(chest, Hardpoint.Centre, new Vector3(0f, 0.6f, -1.8f));
         var w = MechWeapons.ForChassis(c);
         Assert.Equal(MechSection.TorsoRight, w.Mounts[rack].Section);

@@ -1,4 +1,4 @@
-"""Bodkin, roster blockout (second take: the egg body was rejected as "an egg on two legs"): a hooded cab on tall bird
+"""Bodkin (second take: the egg body was rejected as "an egg on two legs"): a hooded cab on tall bird
 legs. A short, deep hull thrust forward of the hips with a wrap-around windscreen under a hood and a sensor ball under
 its chin; mismatched arms on stub yokes: the right is one oversized gun, the left a thin arm with a claw; the rocket
 pod on the roof, a thruster at the tail. Sources: the light walkers with a cab body and mismatched arms."""
@@ -13,12 +13,6 @@ from chassis import roster_kit as rk
 MODEL = "Bodkin"
 ENVELOPE = False
 BEVEL = 0.0
-RIG_OVERRIDES = {
-    "HipWidth": 0.85,
-    "HeadOffset": [0.0, 0.55, -1.85], "ShoulderOffset": [1.5, 1.3, -0.1], "ElbowOffset": [0.25, -0.9, 0.0],
-    "MountAt": {0: "RightArm", 1: "LeftArm", 2: "Rack", 3: "Centre", 4: "Centre"},
-    "Mounts": {0: [0.0, -0.1, -0.5], 1: [0.0, 0.25, -0.7], 2: [0.0, 2.32, 0.5], 3: [-0.45, 0.62, -1.9], 4: [0.45, 0.62, -1.9]},
-}
 
 
 def build(rig):

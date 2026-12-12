@@ -143,8 +143,12 @@ hold the aim line (WeaponGimbal; the muzzle swings with them), section loss on t
 legs strip to the frame, debris, wound smoke, sparks, severed cables, a jolt), hit marks (molten beam tracks that
 cool, holes, blast marks), unit numbers, missiles launching from the launcher tubes, and hit boxes fitted to the
 model (BodyBoxes; side torsos carry the shoulder housings' armour). The other five chassis are still boxes.
-Next: Philipp's gate 2 on Harrow, then the other chassis one at a time (the "prow" variant B is kept for a new one),
-player instruments (zoom, radar, target readout). Open items: AI pilot skill levels (Philipp: "novice,
+Later the same day Philipp rejected the look of those first models as too alike and the roster was re-planned as a
+set (rules and freedoms: art/chassis/ROSTER.md): seven chassis, one body plan each, own weapon placement
+(`MechChassis.Place` / `Move`, a `Centre` hardpoint), a seventh chassis (Pavise, heavy walker pod), and a silhouette
+check between every pair (`python3 art/roster.py`). All seven are in the game as rough blockouts (grey masses with
+the paint shader; hit volumes provisional, the new per-chassis loadouts and moving parts not built). Next: his
+verdict on the set in the engine, then detailing one chassis at a time, hit boxes, loadouts, balance. Open items: AI pilot skill levels (Philipp: "novice,
 cadet, soldier, specialist, veteran, or something like that"; the AI currently out-shoots a human player), lights land few kills since the loadout rework
 (0.38/game; missions and scouting should give them jobs), ammunition rarely runs dry in arena fights, falls, melee and stumble steps (capture point), lancemate orders,
 chassis data files / `.tres` for editor tuning, heavies still lead kills in lances (80 games: ~1.0/game vs
