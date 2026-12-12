@@ -16,7 +16,7 @@ namespace IronFeud.Logic.Mech;
 /// </summary>
 public static class SectionVisibility
 {
-    private static readonly string[] Frame = { "_core", "_drum", "_ball", "_neck", "_ring" };
+    private static readonly string[] Frame = { "_core", "_drum", "_ball", "_neck", "_ring", "_frame" };
 
     /// <summary>The frame and joints of the machine, by the part's name: what is left when the armour is shot away.</summary>
     public static bool Structural(string name)

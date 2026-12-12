@@ -44,6 +44,7 @@ def main(argv):
     p.add_argument("--keep-blend", action="store_true")
     p.add_argument("--tile", help="write only this chassis' line-up silhouette tile to this path")
     p.add_argument("--no-validate", action="store_true")
+    p.add_argument("--no-dress", action="store_true", help="leave the grey masses as they are (no plates, wreck parts or markings)")
     p.add_argument("--blockout", action="store_true", help="with --export: export even though validation fails (a rough blockout for the engine line-up)")
     p.add_argument("--silhouette", help="write the standing front and side silhouette grids to this JSON file (see art/roster.py)")
     a = p.parse_args(argv)
@@ -62,6 +63,11 @@ def main(argv):
     rigmod.reset_scene()
     rig = rigmod.load(module.MODEL, getattr(module, "RIG_OVERRIDES", None))
     module.build(rig)
+    # A chassis (not a gate variant) is dressed by rule unless its script does its own: plates over every mass, frame
+    # names, wreck parts and number spots (mechkit/dress.py).
+    if not a.variant and getattr(module, "DRESS", True) and hasattr(module, "MODEL") and not a.no_dress:
+        from mechkit import dress
+        dress.apply(rig, seed=sum(map(ord, a.chassis)))
     for part in rig.parts:
         # A part may ask for a plain finish (inner bodies under armour plates: no bevel, no wear inset).
         if part.get("finish") == "done":  # weapon models arrive finished

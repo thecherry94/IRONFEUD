@@ -14,6 +14,7 @@ from mathutils.bvhtree import BVHTree
 from . import rig as rigmod
 
 PART = re.compile(r"^([A-Za-z]+)__(" + "|".join(rigmod.SECTIONS) + r")__([a-z0-9_]+?)(__wreck)?$")
+SYMMETRY_TOLERANCE = 0.05  # metres between a left part's mirrored bounds and its right twin's
 PISTON_REACH = 0.08  # a ram end may stand this far off the part it is bolted to
 EMPTY_JOINTS = {"LegRootL", "LegRootR"}  # joints that carry no parts by design
 
@@ -449,7 +450,8 @@ def run(rig, envelope=None, budget=80000, hit_thresholds=None):
             continue
         (alo, ahi), (blo, bhi) = _local_bounds(obj), _local_bounds(twin)
         mirrored_lo, mirrored_hi = Vector((-ahi.x, alo.y, alo.z)), Vector((-alo.x, ahi.y, ahi.z))
-        if (mirrored_lo - blo).length > 1e-3 or (mirrored_hi - bhi).length > 1e-3:
+        # To within a few centimetres: parts cut by the dressing's joint clearances differ by a facet left to right.
+        if (mirrored_lo - blo).length > SYMMETRY_TOLERANCE or (mirrored_hi - bhi).length > SYMMETRY_TOLERANCE:
             add("symmetry", f"'{obj.name}' and '{twin.name}' are not mirror images")
 
     if not fails:  # the geometric checks below assume well-formed parts

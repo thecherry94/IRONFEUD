@@ -21,11 +21,11 @@ def build(rig):
     l2 = rig.child_offset("KneeL", "AnkleL").length
     foot = rig.data["foot"]
     toe, heel, h = foot["toe"], foot["heel"], foot["ankleHeight"]
-    # Legs: round. A tapering thigh, a ball knee, a shin that flares to a skirt over the ankle, a pad with two splayed toes.
+    # Legs: round. A tapering thigh, a ball knee, a shin that flares toward the ankle and stops above it, a pad with two splayed toes.
     both(rig, "HipL", "LegLeft", "hip_ball", lambda: prims.ball(0.7, "hip"), paint="metal")
     both(rig, "HipL", "LegLeft", "thigh", lambda: prims.loft([(0.35, 1.1, 1.2, 0, 0.8), (1.1, 1.25, 1.4, 0.05, 0.8), (l1 - 0.4, 0.85, 0.9, 0, 0.8)], "thigh"), rot=rk.DOWN)
     both(rig, "KneeL", "LegLeft", "knee_ball", lambda: prims.ball(0.52, "knee"), paint="metal")
-    both(rig, "KneeL", "LegLeft", "shin", lambda: prims.loft([(0.35, 0.85, 0.9, 0, 0.8), (l2 * 0.5, 1.0, 1.1, 0.05, 0.8), (l2 - 0.25, 1.5, 1.6, 0.05, 0.7)], "shin"), rot=rk.DOWN)
+    both(rig, "KneeL", "LegLeft", "shin", lambda: prims.loft([(0.35, 0.85, 0.9, 0, 0.8), (l2 * 0.5, 1.0, 1.1, 0.05, 0.8), (l2 - 0.7, 1.35, 1.45, 0.05, 0.7)], "shin"), rot=rk.DOWN)
     both(rig, "AnkleL", "LegLeft", "ankle_ball", lambda: prims.ball(0.45, "ankle"), paint="metal")
     both(rig, "AnkleL", "LegLeft", "pad", lambda: prims.loft([(-heel, 0.9, 0.3, -h + 0.15, 0.5), (0.0, 1.3, 0.5, -h + 0.25, 0.5), (toe * 0.6, 1.0, 0.3, -h + 0.15, 0.5)], "pad"))
     for n, x, a in (("out", -0.2, 0.4), ("in", 0.2, -0.4)):
