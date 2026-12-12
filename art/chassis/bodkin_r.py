@@ -1,6 +1,7 @@
-"""Bodkin, roster blockout: an egg on tall bird legs. An upright ovoid body with one large round port in its front and
-a thruster stinger at its tail; mismatched arms: the right is one oversized gun, the left a thin arm with a claw; the
-rocket pod on its crown; tall thin legs. Sources: the egg-bodied lights with mismatched arms."""
+"""Bodkin, roster blockout (second take: the egg body was rejected as "an egg on two legs"): a hooded cab on tall bird
+legs. A short, deep hull thrust forward of the hips with a wrap-around windscreen under a hood and a sensor ball under
+its chin; mismatched arms on stub yokes: the right is one oversized gun, the left a thin arm with a claw; the rocket
+pod on the roof, a thruster at the tail. Sources: the light walkers with a cab body and mismatched arms."""
 import math
 
 from mechkit import prims
@@ -13,10 +14,10 @@ MODEL = "Bodkin"
 ENVELOPE = False
 BEVEL = 0.0
 RIG_OVERRIDES = {
-    "HipWidth": 0.8,
-    "HeadOffset": [0.0, 1.45, -1.2], "ShoulderOffset": [1.45, 1.5, 0.0], "ElbowOffset": [0.25, -0.9, 0.0],
+    "HipWidth": 0.85,
+    "HeadOffset": [0.0, 0.55, -1.85], "ShoulderOffset": [1.5, 1.3, -0.1], "ElbowOffset": [0.25, -0.9, 0.0],
     "MountAt": {0: "RightArm", 1: "LeftArm", 2: "Rack", 3: "Centre", 4: "Centre"},
-    "Mounts": {0: [0.0, -0.1, -0.5], 1: [0.0, 0.25, -0.7], 2: [0.0, 2.9, 0.35], 3: [-0.4, 0.4, -1.05], 4: [0.4, 0.4, -1.05]},
+    "Mounts": {0: [0.0, -0.1, -0.5], 1: [0.0, 0.25, -0.7], 2: [0.0, 2.32, 0.5], 3: [-0.45, 0.62, -1.9], 4: [0.45, 0.62, -1.9]},
 }
 
 
@@ -40,16 +41,21 @@ def build(rig):
         both(rig, "AnkleL", "LegLeft", "toe_" + n, lambda: P([(0.03, -0.1), (toe + 0.2, -h), (toe + 0.4, -h), (toe + 0.4, -h + 0.1), (0.12, 0.08)], 0.18, "toe", chamfer=0.03), rot=(0, 0, a))
     both(rig, "AnkleL", "LegLeft", "dewclaw", lambda: prims.chamfer_box((0.16, heel + 0.25, 0.12), 0.03, "claw"), at=(0, -(heel + 0.25) / 2, -h + 0.06), paint="metal")
     hip = abs(rig.child_offset("Pelvis", "LegRootL").x)
-    put(rig, "Pelvis", "None", "hip_yoke", prims.chamfer_box((2 * hip + 0.2, 0.6, 0.5), 0.1, "yoke"), at=(0, 0, 0), paint="metal")
+    put(rig, "Pelvis", "None", "hip_yoke", prims.loft([(-0.45, 2 * hip + 0.3, 0.6, 0, 0.5), (0.45, 2 * hip + 0.1, 0.5, 0, 0.5)], "yoke"), paint="metal")
     reach = rig.child_offset("TorsoBase", "Torso").z
-    put(rig, "TorsoBase", "None", "twist_ring", rk.upright(prims.drum(0.4, reach + 0.5, 12, "ring")), at=(0, 0, reach / 2))
+    put(rig, "TorsoBase", "None", "twist_ring", rk.upright(prims.drum(0.42, reach + 0.9, 12, "ring")), at=(0, 0, reach / 2 + 0.2))
 
-    # The egg.
+    # The cab: a short deep hull thrust forward, a hood over a wrap-around windscreen, a chin under it.
     put(rig, "Torso", "Torso", "centre",
-        prims.loft([(-0.1, 1.0, 1.0, 0, 1.0), (0.6, 2.0, 1.9, -0.05, 1.0), (1.5, 2.4, 2.3, -0.05, 1.0), (2.3, 2.0, 1.9, 0.0, 1.0), (2.85, 1.0, 0.9, 0.05, 1.0)], "egg"), rot=rk.UP)
-    put(rig, "Torso", "Torso", "stinger", kit.barrel(0.3, 1.1, "stinger", segments=10), at=(0, -1.7, 0.75), rot=(-0.5, 0, 0), paint="metal")
-    put(rig, "Head", "Cockpit", "port_rim", kit.barrel(0.62, 0.3, "rim", segments=14), at=(0, -0.2, 0), paint="metal")
-    put(rig, "Head", "Cockpit", "canopy", kit.barrel(0.5, 0.2, "port", segments=14), at=(0, 0.0, 0), paint="glass")
+        prims.loft([(-1.5, 1.0, 0.9, 1.35, 0.5), (-0.6, 1.9, 1.7, 1.3, 0.4), (0.5, 2.1, 1.9, 1.2, 0.35), (1.3, 1.8, 1.5, 1.05, 0.4), (2.0, 1.1, 0.8, 0.8, 0.5)], "cab"))
+    put(rig, "Torso", "Torso", "hood", prims.loft([(0.3, 2.0, 0.3, 2.2, 0.4), (1.3, 1.7, 0.28, 1.9, 0.4), (2.1, 1.0, 0.2, 1.3, 0.5)], "hood"))
+    put(rig, "Torso", "Cockpit", "canopy", prims.loft([(1.0, 1.75, 0.6, 1.7, 0.35), (1.6, 1.45, 0.55, 1.4, 0.4), (2.05, 0.95, 0.35, 1.05, 0.5)], "windscreen"), paint="glass")
+    put(rig, "Torso", "Torso", "keel", prims.loft([(-0.9, 1.0, 0.7, 0.35, 0.5), (0.3, 1.2, 0.8, 0.35, 0.5), (1.2, 0.8, 0.5, 0.4, 0.5)], "keel"), paint="metal")
+    put(rig, "Torso", "Torso", "stinger", kit.barrel(0.3, 1.0, "stinger", segments=10), at=(0, -2.2, 1.2), rot=(-0.2, 0, 0), paint="metal")
+    put(rig, "Head", "Cockpit", "sensor_ball", prims.ball(0.32, "sensor"), paint="metal")
+    sh = rig.child_offset("Torso", "ShoulderL")
+    for sx, section in ((-1, "TorsoLeft"), (1, "TorsoRight")):
+        put(rig, "Torso", section, "yoke", prims.chamfer_box((0.7, 0.8, 0.55), 0.08, "yoke"), at=(sx * (abs(sh.x) - 0.3), sh.y, sh.z))
     # Mismatched arms.
     put(rig, "ShoulderR", "ArmRight", "shoulder_ball", prims.ball(0.45, "shoulder"), paint="metal")
     e = rig.child_offset("ShoulderR", "ElbowR")
@@ -62,6 +68,6 @@ def build(rig):
     put(rig, "ElbowL", "ArmLeft", "forearm_rod", kit.barrel(0.12, 1.2, "rod", segments=8), paint="metal")
     put(rig, "ElbowL", "ArmLeft", "claw", P([(1.1, -0.25), (1.7, -0.1), (1.7, 0.1), (1.1, 0.25)], 0.3, "claw", chamfer=0.04), paint="metal")
     rig.asymmetric.update({"shoulder_ball", "upper_arm", "gun_housing", "upper_rod", "elbow_ball", "forearm_rod", "claw", "stinger"})
-    rk.allow_all(rig, ("canopy", "port_rim"), ("port_rim", "centre"), ("canopy", "centre"), ("stinger", "centre"), ("toe_", "toe_"), ("toe_", "dewclaw"),
-                 ("hip_ball", "hip_yoke"), ("shoulder_ball", "centre"), ("hip_yoke", "centre"))
+    rk.allow_all(rig, ("canopy", "centre"), ("canopy", "hood"), ("hood", "centre"), ("keel", "centre"), ("stinger", "centre"), ("toe_", "toe_"), ("toe_", "dewclaw"),
+                 ("hip_ball", "hip_yoke"), ("shoulder_ball", "yoke"), ("yoke", "centre"), ("sensor_ball", "centre"), ("sensor_ball", "keel"), ("twist_ring", "keel"))
     weapons.attach(rig)
