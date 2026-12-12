@@ -42,13 +42,15 @@ def build(rig):
     # Head: a dome with a visor band, a sensor fin behind it.
     put(rig, "Head", "Cockpit", "dome", prims.loft([(-0.7, 0.9, 0.6, 0.05, 1.0), (0.0, 1.4, 1.0, 0.1, 1.0), (0.6, 1.1, 0.7, 0.0, 1.0)], "dome"))
     put(rig, "Head", "Cockpit", "canopy", prims.loft([(0.15, 1.3, 0.3, 0.12, 0.8), (0.68, 0.95, 0.26, 0.03, 0.8)], "visor"), paint="glass")
-    put(rig, "Torso", "Torso", "sensor_fin", P([(-1.2, 2.9), (-0.5, 2.9), (-0.8, 4.2), (-1.3, 4.2)], 0.16, "fin", chamfer=0.04), at=(0.9, 0, 0))
+    # The fin stands on the flat of the roof beside the head, on a foot (on the rear edge it cut through the back slope).
+    put(rig, "Torso", "Torso", "sensor_fin", P([(-0.75, 2.95), (-0.1, 2.95), (-0.4, 4.2), (-0.85, 4.2)], 0.16, "fin", chamfer=0.04), at=(0.9, 0, 0))
+    put(rig, "Torso", "Torso", "sensor_fin_foot", P([(-0.9, 2.9), (0.05, 2.9), (-0.05, 3.1), (-0.8, 3.1)], 0.4, "foot", chamfer=0.03), at=(0.9, 0, 0))
     # Gun arms: a ball on the housing, one long rounded shroud for two guns.
     for side, section in (("L", "ArmLeft"), ("R", "ArmRight")):
         put(rig, "Shoulder" + side, section, "trunnion", prims.ball(0.75, "trunnion"), paint="metal")
         put(rig, "Elbow" + side, section, "gun_shroud", prims.loft([(-1.7, 0.8, 1.2, 0, 0.75), (-0.6, 1.0, 1.7, 0, 0.7), (0.6, 1.0, 1.7, 0, 0.7), (1.4, 0.8, 1.4, 0, 0.75)], "shroud"))
         rig.asymmetric.update({"trunnion", "gun_shroud"})
-    rig.asymmetric.add("sensor_fin")
+    rig.asymmetric.update({"sensor_fin", "sensor_fin_foot"})
     rk.allow_all(rig, ("canopy", "dome"), ("dome", "centre"), ("shoulder_housing", "centre"), ("trunnion", "shoulder_housing"), ("trunnion", "gun_shroud"),
-                 ("toe_", "pad"), ("toe_", "toe_"), ("sensor_fin", "centre"), ("hip_ball", "pelvis"))
+                 ("toe_", "pad"), ("toe_", "toe_"), ("sensor_fin", "centre"), ("sensor_fin", "sensor_fin_foot"), ("hip_ball", "pelvis"))
     weapons.attach(rig)
