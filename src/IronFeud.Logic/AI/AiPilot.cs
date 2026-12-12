@@ -43,6 +43,9 @@ public sealed class Contact
 
     /// <summary>Known through the lance radar (a teammate sees it), not by this pilot's own eyes.</summary>
     public bool Shared;
+
+    /// <summary>Heading its legs pointed when last seen. The torso swings in a moment; the legs turn slowly.</summary>
+    public float Hull;
 }
 
 /// <summary>
@@ -117,6 +120,9 @@ public sealed partial class AiPilot
     public float DesiredHeading { get; private set; }
     /// <summary>Which way round this pilot is circling (+1 / -1): drawn by the debug overlay, counted by the diagnostics.</summary>
     public int Orbit => _orbit;
+
+    /// <summary>This pilot's clock, seconds (what <see cref="Contact.LastSeen"/> is measured on).</summary>
+    public float Now => _now;
 
     /// <summary>A light keeping its distance from a target that is watching it (drawn by the overlay).</summary>
     public bool Harassing { get; private set; }
@@ -556,14 +562,15 @@ public sealed partial class AiPilot
         k.EyeHeight = e.Volume(MechSection.Cockpit).Center.Y - ground;
         k.Radius = e.Volume(MechSection.Torso).Radius;
         k.Facing = MathUtil.Heading(e.Sim.TorsoFacing);
+        k.Hull = e.Sim.Locomotion.Body.Psi;
     }
 
     private void SelectTarget(BattleSim b, BattleUnit me)
     {
         b.TeamFocus.TryGetValue(me.Team, out var focus);
         BattleUnit? best = null;
-        float bestScore = float.NegativeInfinity;
-        BattleUnit? threat = null;
+        float bestScore = float.NegativeInfinity, held = float.NegativeInfinity, shotScore = float.NegativeInfinity;
+        BattleUnit? threat = null, shot = null;
         float worst = 0.35f;
         bool pursued = Pursued(me);
         float reach = 0f;
@@ -583,7 +590,7 @@ public sealed partial class AiPilot
             // an assault pressed a 1 % enemy out of sight 288 m off while a light took it apart from 139 m.
             float opportunity = k.Visible && (reach <= 0f || d <= reach) ? 1f : 0.3f;
             float s = (k.Visible ? 0.6f : 0f) - d / 500f + (focus == e ? 0.5f * opportunity : 0f)
-                      + (1f - KnownHealth(b, me, e)) * 0.4f * opportunity - age * 0.03f + (e == Target ? (Role == AiRole.Skirmisher ? 0.3f : 0.15f) : 0f)
+                      + (1f - KnownHealth(b, me, e)) * 0.4f * opportunity - age * 0.03f + (e == Target ? 0.15f : 0f)
                       + 1.2f * danger
                       // Whatever is at my back, or just shot me there, comes first.
                       + (d < 200f ? 0.6f * HitFacing.RearWeight(me.Sim.TorsoFacing, me.Position - k.Position) : 0f)
@@ -605,11 +612,30 @@ public sealed partial class AiPilot
                       // A spotter looks at what its heavy is shooting at, unless something closer is on it.
                       + (_spotFor?.Ai?.Target == e && !pursued ? 0.7f : 0f);
             if (s > bestScore) { bestScore = s; best = e; }
+            if (e == Target) held = s;
+            if (k.Visible && (reach <= 0f || d <= reach) && s > shotScore) { shotScore = s; shot = e; }
         }
+        // Focus: the target in hand is kept unless another is clearly the better one. The reasons that should pull a
+        // pilot off its target at once (shots landing, something at its back, a kill on offer, the lance's call, the
+        // ward in danger) are worth more than the margin; drifting distances and angles are not. (Before: a light
+        // went medium, light, heavy, assault and back within ten seconds and never finished a flank.)
+        // Not held: a target it can no longer see or reach while another is there to shoot, and the lance's call
+        // (focus fire is what wins a lance fight).
+        if (best != Target && best != focus && Target is { IsOut: false } t && held > float.NegativeInfinity && bestScore < held + TargetMargin
+            && Contacts.TryGetValue(t, out var tk) && _now - tk.LastSeen < SightGrace && (reach <= 0f || MathUtil.PlanarDistance(me.Position, tk.Position) <= reach)) best = Target;
+        // The guns don't wait for a primary target that is behind a block: they take what is in sight and in reach.
+        FireTarget = TargetMargin > 0f && best != null && shot != best && Contacts.TryGetValue(best, out var bk)
+                     && (!bk.Visible || reach > 0f && MathUtil.PlanarDistance(me.Position, bk.Position) > reach) ? shot : null;
         if (threat != Threat && threat != null) Note($"{threat.Name} threatens {Ward?.Name}");
         Threat = threat;
         if (best == Target) return;
+        string reason = Target == null ? "first target" : Target.IsOut ? "target down" : best == null ? "nothing known"
+            : !Contacts.TryGetValue(Target, out var was) || _now - was.LastSeen > ContactMemory ? "target forgotten"
+            : _now - was.LastSeen >= SightGrace ? "target out of sight" : reach > 0f && MathUtil.PlanarDistance(me.Position, was.Position) > reach ? "target out of reach"
+            : best == focus ? "lance's call" : "clearly better";
+        SwitchReasons[reason] = SwitchReasons.GetValueOrDefault(reason) + 1;
         Target = best;
+        TargetSwitches++;
         if (best != null) Note($"target → {best.Name}{(focus == best ? " (team focus)" : "")}");
     }
 
@@ -806,13 +832,27 @@ public sealed partial class AiPilot
         bool big = e.Chassis.Class is ChassisClass.Heavy or ChassisClass.Assault;
         if (pursued) return !big && d < 160f ? 0.8f : 0f;
         if (!Doctrine.HasFlag(LightDoctrine.Targeting)) return big ? 0.5f : 0f;
-        float toRear = MathUtil.WrapAngle(k.RearBearing - MathUtil.Heading(me.Position - k.Position));
+        float toRear = MathUtil.WrapAngle(RearOf(e, k) - MathUtil.Heading(me.Position - k.Position));
         // ...and one the lance is already on: that one has somebody else to look at.
         bool engaged = false;
         foreach (var a in b.Units)
             if (a.Team == me.Team && a != me && !a.IsOut && MathUtil.PlanarDistance(a.Position, k.Position) < 260f) { engaged = true; break; }
         return (big ? 0.35f : 0f) + 0.25f * (1f + MathF.Cos(toRear)) - (Attends(k, me) ? 0.3f : 0f) + (engaged ? 0.5f : 0f);
     }
+
+    /// <summary>
+    /// A heavy or an assault cannot twist far enough to cover the back of its legs (83° and 66°; the pilot knows the
+    /// model): behind the legs a light is out of reach of its guns and on its rear or side armour until the legs
+    /// come round, and those it can outrun. A torso's back it cannot hold: measured, 4 visits a game of 1.7 s each,
+    /// most ended inside a second by the torso swinging.
+    /// </summary>
+    private bool BehindTheLegs(BattleUnit? e) => e != null && Doctrine.HasFlag(LightDoctrine.LegRear) && e.Chassis.TwistMax < 1.6f;
+
+    /// <summary>The bearing a flanker works round to: behind the legs of what cannot twist that far, else behind the torso.</summary>
+    private float RearOf(BattleUnit? e, Contact k) => BehindTheLegs(e) ? k.Hull + MathF.PI : k.RearBearing;
+
+    /// <summary>The tightest circle a mech holds flat out (1.25x its turning radius).</summary>
+    private static float TightCircle(BattleUnit me) => 1.25f * me.Chassis.VMax / (me.Chassis.OmegaMax * (1f - me.Chassis.TurnSpeedPenalty));
 
     /// <summary>Its torso is trained on me (within 0.45 rad, as last seen): what a pilot sees of an enemy's attention.</summary>
     private static bool Attends(Contact k, BattleUnit me) =>
@@ -921,9 +961,30 @@ public sealed partial class AiPilot
 
     /// <summary>The parts of the light's plan, switchable to measure what each is worth (lance against lance).</summary>
     [Flags]
-    public enum LightDoctrine { None = 0, Loiter = 1, BreakOff = 2, Standoff = 4, Targeting = 8, NoParking = 16, All = 31 }
+    public enum LightDoctrine { None = 0, Loiter = 1, BreakOff = 2, Standoff = 4, Targeting = 8, NoParking = 16, LegRear = 32, All = 63 }
 
     public LightDoctrine Doctrine = LightDoctrine.All;
+
+    /// <summary>How much better another target must score before a pilot leaves the one it has (0: re-pick freely).</summary>
+    public float TargetMargin = 0.75f;
+
+    /// <summary>
+    /// A target that stepped out of sight is still the target for this long, seconds: a pilot expects it back round
+    /// the block. (70 % of all target changes came from one think, 0.35 s, without line of sight.)
+    /// </summary>
+    public const float SightGrace = 2.5f;
+
+    /// <summary>
+    /// What the guns are on while the primary <see cref="Target"/> cannot be shot (out of sight or reach): a target of
+    /// opportunity. Null when the guns are on the primary. The legs, the plan and the intent stay with the primary.
+    /// </summary>
+    public BattleUnit? FireTarget { get; private set; }
+
+    /// <summary>How often this pilot has changed target (diagnostics).</summary>
+    public int TargetSwitches { get; private set; }
+
+    /// <summary>Why it changed target, counted (diagnostics).</summary>
+    public readonly Dictionary<string, int> SwitchReasons = new();
 
     /// <summary>What a light is doing about its target this think (drawn by the overlay, counted by the diagnostics).</summary>
     public enum LightPlan { None, Loiter, Harass, Strike, BreakOff }
@@ -952,7 +1013,8 @@ public sealed partial class AiPilot
         float range = Range;
         bool holding = Action is AiAction.Cool or AiAction.Retreat;
         float here = MathUtil.Heading(me.Position - k.Position);
-        float toRear = MathUtil.WrapAngle(k.RearBearing - here);
+        bool legRear = BehindTheLegs(Target);
+        float toRear = MathUtil.WrapAngle(RearOf(Target, k) - here);
         float d = MathUtil.PlanarDistance(me.Position, k.Position);
 
         int watchers = 0, mates = 0;
@@ -1013,10 +1075,15 @@ public sealed partial class AiPilot
         Plan = Harassing ? LightPlan.Harass : LightPlan.Strike;
         if (faced) r = MathF.Max(r, Standoff);
         if (holding) r = MathF.Max(r, Standoff + 40f);
-        // A flamethrower light is a brawler: it circles heavies and assaults at flame range (their legs can't
-        // follow it there) and closes on anything else once the scan shows it running hot, to burn it into a
-        // shutdown. (Closing only on a known-hot target, it never got near enough to light anything.)
         float close = 15f;
+        // Unwatched and after a back the legs carry: in fast, and hug it on the tightest circle that out-turns its
+        // legs, all the way round (at its personality's range a light sweeps 0.2 rad/s; the legs turn 0.6).
+        if (legRear && !Harassing)
+        {
+            float tight = TightCircle(me);
+            if (me.Chassis.VMax / tight >= 1.3f * Target!.Chassis.OmegaMax) r = MathF.Min(r, tight);
+            close = 40f;
+        }
         if (HasWeapon(me, w => w.Flame) && !Harassing
             && (Target!.Chassis.Class is ChassisClass.Heavy or ChassisClass.Assault || b.Scan(me.Team, Target) is { Heat: > 0.45f }))
         {
@@ -1064,7 +1131,7 @@ public sealed partial class AiPilot
     {
         if (Target == null || MathF.Abs(toRear) < 1.6f) return preferred;       // already on its flank or behind it
         var c = me.Chassis;
-        float tight = 1.25f * c.VMax / (c.OmegaMax * (1f - c.TurnSpeedPenalty));
+        float tight = TightCircle(me);
         return c.VMax / tight >= 1.3f * Target.Chassis.OmegaMax ? MathF.Min(preferred, tight) : preferred;
     }
 
@@ -1285,6 +1352,9 @@ public sealed partial class AiPilot
             input.Throttle = MathF.Abs(off) < 1.5f ? 1f : MathF.Max(0.3f, MathF.Cos(off));
         }
 
+        // Guns: the primary target while it can be shot, else a target of opportunity (the legs keep to the primary).
+        BattleUnit? aim = FireTarget ?? Target;
+        k = aim != null && Contacts.TryGetValue(aim, out var ak) ? ak : null;
         bool wasHolding = HoldingFire;
         TwistingAway = HoldingFire = false;
         if (k == null)
@@ -1313,7 +1383,7 @@ public sealed partial class AiPilot
         // Something close at my back (or that just hit me there): pivot to face it now, guns ready or not, easing off
         // the throttle (legs turn faster slow).
         else if (Role != AiRole.Skirmisher && MathF.Abs(needTwist) > c.TwistMax * 0.7f && d < 200f
-                 && (Target == _rearAttacker && _now - _rearHitAt < 6f || k.Visible && d < 120f))
+                 && (aim == _rearAttacker && _now - _rearHitAt < 6f || k.Visible && d < 120f))
         {
             input.Turn = MathUtil.Clamp(needTwist * 2f, -1f, 1f);
             input.Throttle = MathF.Min(input.Throttle, 0.3f);
@@ -1338,7 +1408,7 @@ public sealed partial class AiPilot
         input.AimTarget = MathF.Atan2(aimBase.Y + drop - sim.Pose.AimOrigin.Y, MathF.Max(1f, d)) + _errPitch;
         input.Convergence = MathUtil.Clamp(d, 20f, 700f);
 
-        me.LockCandidate = Target;
+        me.LockCandidate = aim;
         input.FireMask |= GuidedFire(me, d);
         if (!k.Visible || _now - k.FirstSeen < p.Reaction || TwistingAway) return input;
 

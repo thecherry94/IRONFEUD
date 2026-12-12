@@ -190,6 +190,17 @@ public sealed class BattleSim
     /// <summary>Each team's focus target, picked once per second (squad coordinator).</summary>
     public readonly Dictionary<int, BattleUnit?> TeamFocus = new();
 
+    /// <summary>
+    /// How much better another enemy must score before a lance changes its focus call (per team; default
+    /// <see cref="DefaultFocusMargin"/>, one pilot's sight of it). Without it the call followed every flicker of a line
+    /// of sight, and all four pilots with it: 12-14 target changes a minute each.
+    /// </summary>
+    public readonly Dictionary<int, float> FocusMargin = new();
+    public const float DefaultFocusMargin = 1f;
+
+    /// <summary>How often each team's focus call has changed (diagnostics).</summary>
+    public readonly Dictionary<int, int> FocusChanges = new();
+
     public float Time { get; private set; }
 
     /// <summary>Which lance tactics each team's AI pilots use (all by default). Switched off only to measure what each changes.</summary>
@@ -716,8 +727,10 @@ public sealed class BattleSim
         foreach (var u in Units) TeamFocus.TryAdd(u.Team, null);
         foreach (int team in new List<int>(TeamFocus.Keys))
         {
-            BattleUnit? best = null;
-            float bestScore = float.NegativeInfinity;
+            BattleUnit? best = null, called = TeamFocus[team];
+            float margin = FocusMargin.GetValueOrDefault(team, DefaultFocusMargin);
+            float bestScore = float.NegativeInfinity, calledScore = float.NegativeInfinity;
+            bool calledSeen = false;
             foreach (var e in Units)
             {
                 if (e.Team == team || e.IsOut) continue;
@@ -725,9 +738,18 @@ public sealed class BattleSim
                 float s = (1f - (Scan(team, e)?.Health ?? 1f)) * 1.5f + (Marked(team, e) ? 0.8f : 0f);
                 foreach (var a in Units)
                     if (a.Team == team && !a.IsOut && a.Ai?.Contacts.GetValueOrDefault(e) is { } k)
-                        s += k.Visible ? 1f : 0.3f;
+                    {
+                        // Seen a moment ago counts as seen: the call should not follow a mech stepping behind a block.
+                        bool seen = k.Visible || margin > 0f && a.Ai.Now - k.LastSeen < AiPilot.SightGrace;
+                        s += seen ? 1f : 0.3f;
+                        if (e == called && seen) calledSeen = true;
+                    }
                 if (s > bestScore) { bestScore = s; best = e; }
+                if (e == called) calledScore = s;
             }
+            // The call stands while somebody still sees that enemy, unless another is clearly the better one.
+            if (called is { IsOut: false } && calledSeen && best != called && bestScore < calledScore + margin) best = called;
+            if (best != called) FocusChanges[team] = FocusChanges.GetValueOrDefault(team) + 1;
             TeamFocus[team] = best;
         }
         if (Escorts) AssignEscorts();
