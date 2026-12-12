@@ -32,3 +32,22 @@ placement is part of the design (`MechChassis.Place`). Every variant has its own
 - **D ape.** Nearest: the big humanoid assaults (Atlas, Banshee). Differs: no skull head, shoulders above the head,
   forearms as large as its legs. Risk: moderate on the "broad humanoid" read; a round skull-like head would tip it
   over, so the head stays a small sunk block.
+
+## Redesign (2026-12-12)
+
+Philipp rejected the modelled B: "the silhouette of the updated Barbican is complete ass. It just looks weird with
+this big fat rounded shoulders and flat underground." Three new variants, built from what the assault references
+share and B lacked: a chest that steps down through a waist into armoured hips (never a flat underside), angular
+stacked shoulder housings (no domes), a head sunk between the shoulders, legs as massive as the torso sections.
+
+| | E warden | F hunch | G battery |
+|---|---|---|---|
+| Plan | upright brute, chest widening upward | forward-leaning prow with a reactor hump | wide hull, side torsos higher than the centre |
+| Height / width (m) | 13.2 / 12.8 | 12.8 / 12.8 | 11.9 / 14.0 |
+| Hips at | 42 % | 41 % | 45 % |
+| Siege cannon | over the right shoulder, in a cradle on the side torso | built into the right side torso, high beside the cockpit | top of the right arm housing |
+| Other weapons | both lasers in the right forearm, heavy and small laser in the left, rack on the left shoulder housing | lasers under the prow, a laser pod on each long arm, rack on the hump | a laser under each main gun, small laser under the turret, rack on the rear deck |
+| Legs | columns with skirts and shin shields, pad feet | swelling thighs, pointed knee pads, cloven feet | two-beam thighs, I-beam shins, claw feet |
+
+The picked variant goes into the engine line-up as a blockout before any detailing (B was picked from the grey sheet
+alone).
