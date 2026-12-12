@@ -855,8 +855,10 @@ public sealed partial class AiPilot
     private static float TightCircle(BattleUnit me) => 1.25f * me.Chassis.VMax / (me.Chassis.OmegaMax * (1f - me.Chassis.TurnSpeedPenalty));
 
     /// <summary>Its torso is trained on me (within 0.45 rad, as last seen): what a pilot sees of an enemy's attention.</summary>
-    private static bool Attends(Contact k, BattleUnit me) =>
-        k.Visible && MathF.Abs(MathUtil.WrapAngle(MathUtil.Heading(me.Position - k.Position) - k.Facing)) < 0.45f;
+    private bool Attends(Contact k, BattleUnit me) =>
+        // Out of sight a moment ago it was still looking where it looked: a light that lost its line of sight took
+        // the heavy facing it for unaware and ran in head-on from 200 m to 34 m.
+        (k.Visible || Doctrine.HasFlag(LightDoctrine.RoundFirst) && _now - k.LastSeen < SightGrace) && MathF.Abs(MathUtil.WrapAngle(MathUtil.Heading(me.Position - k.Position) - k.Facing)) < 0.45f;
 
     /// <summary>How far out a light keeps from a target that is watching it, metres: outside most guns' best range, crossing at speed.</summary>
     public const float Standoff = 200f;
@@ -961,7 +963,7 @@ public sealed partial class AiPilot
 
     /// <summary>The parts of the light's plan, switchable to measure what each is worth (lance against lance).</summary>
     [Flags]
-    public enum LightDoctrine { None = 0, Loiter = 1, BreakOff = 2, Standoff = 4, Targeting = 8, NoParking = 16, LegRear = 32, All = 63 }
+    public enum LightDoctrine { None = 0, Loiter = 1, BreakOff = 2, Standoff = 4, Targeting = 8, NoParking = 16, LegRear = 32, RoundFirst = 64, All = 127 }
 
     public LightDoctrine Doctrine = LightDoctrine.All;
 
@@ -1080,9 +1082,16 @@ public sealed partial class AiPilot
         // legs, all the way round (at its personality's range a light sweeps 0.2 rad/s; the legs turn 0.6).
         if (legRear && !Harassing)
         {
+            // Round first, then in: through its front arc a light stays out at range whether it is being watched
+            // or not, and hugs only from the flank on.
+            bool front = MathF.Abs(toRear) > 1.6f && Doctrine.HasFlag(LightDoctrine.RoundFirst);
             float tight = TightCircle(me);
-            if (me.Chassis.VMax / tight >= 1.3f * Target!.Chassis.OmegaMax) r = MathF.Min(r, tight);
-            close = 40f;
+            if (front) r = MathF.Max(r, MathF.Min(Standoff, range * 0.9f));
+            else
+            {
+                if (me.Chassis.VMax / tight >= 1.3f * Target!.Chassis.OmegaMax) r = MathF.Min(r, tight);
+                close = 40f;
+            }
         }
         if (HasWeapon(me, w => w.Flame) && !Harassing
             && (Target!.Chassis.Class is ChassisClass.Heavy or ChassisClass.Assault || b.Scan(me.Team, Target) is { Heat: > 0.45f }))

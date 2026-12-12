@@ -117,6 +117,12 @@ public partial class Main : Node3D
                 case "--camera=overview": _cameraOverride = CameraMode.Overview; break;
             }
             if (arg.StartsWith("--seed=") && uint.TryParse(arg[7..], out uint seed)) ArenaSeed = seed;
+            // --model=brigandine: the player's mech is that chassis in its own class (range, autopilot, play modes).
+            if (arg.StartsWith("--model=") && System.Enum.TryParse(arg[8..], true, out MechModel chosen))
+            {
+                _playerModel = chosen;
+                _playerClass = MechChassis.NativeClass(chosen);
+            }
             // --strip=ArmLeft,TorsoRight,...: every mech starts with these sections destroyed (damage looks, captures).
             if (arg.StartsWith("--strip="))
                 foreach (string name in arg[8..].Split(','))
