@@ -330,5 +330,77 @@ public class BalanceDiag
             for (int w = 0; w < 2; w++) _o.WriteLine($"  {(w == 0 ? "focused" : "free   ")}: " + string.Join(" | ", Enumerable.Range(0, 4).Select(c => $"{(ChassisClass)c} {60f * sw[w, c] / MathF.Max(1, alive[w, c]),4:0.0} switches/min, dealt {dealt[w, c] / n,3:0} ({100 * rear[w, c] / MathF.Max(1, dealt[w, c]),2:0}% rear), survived {100 * surv[w, c] / n,2:0}%")));
         }
     }
+    /// <summary>What each class does in a lance battle: where its time goes, how it stands to its target, how it dies.</summary>
+    [Fact]
+    public void Classes()
+    {
+        if (Environment.GetEnvironmentVariable("IRONFEUD_DIAG") != "1") return;
+        var personas = new[] { Personality.Balanced, Personality.Balanced, Personality.Balanced, Personality.Sniper };
+        var t = new Dictionary<(ChassisClass, string), float>(); var alive = new float[4]; var deaths = new Dictionary<(ChassisClass, string), int>(); var died = new int[4];
+        var dist = new List<float>[] { new(), new(), new(), new() };
+        float W(Vector3 from, BattleUnit e) => MathF.Abs(IronFeud.Logic.Core.MathUtil.WrapAngle(IronFeud.Logic.Core.MathUtil.Heading(from - e.Position) - IronFeud.Logic.Core.MathUtil.Heading(e.Sim.TorsoFacing)));
+        for (uint seed = 1; seed <= 20; seed++)
+        foreach (string map in new[] { "nml", "arena" })
+        {
+            var b = new BattleSim(map == "nml" ? ArenaMap.NoMansLand(seed) : ArenaMap.Arena(seed), seed * 13);
+            for (int team = 0; team < 2; team++)
+            {
+                float sign = team == 0 ? 1f : -1f;
+                for (int i = 0; i < 4; i++)
+                {
+                    var model = (ChassisClass)i switch { ChassisClass.Light => seed % 2 == 1 ? MechModel.Sicklefoot : MechModel.Bodkin, ChassisClass.Medium => seed % 2 == 1 ? MechModel.Bascinet : MechModel.Brigandine, ChassisClass.Heavy => seed % 4 < 2 ? MechModel.Harrow : MechModel.Pavise, _ => MechModel.Barbican };
+                    b.AddUnit($"{team}-{i}", team, MechChassis.Create((ChassisClass)i, model), new Vector3((-45f + 30f * i) * sign, 0, sign * ArenaMap.ArenaSpawnZ), team == 0 ? 0f : MathF.PI, personas[i]);
+                }
+            }
+            var gone = new HashSet<BattleUnit>();
+            b.Damaged += (tg, r, _, a) =>
+            {
+                if (!tg.IsOut || !gone.Add(tg)) return;
+                var c = tg.Chassis.Class; died[(int)c]++;
+                void D(string k) => deaths[(c, k)] = deaths.GetValueOrDefault((c, k)) + 1;
+                int mates = b.Units.Count(e => e.Team == tg.Team && e != tg && !e.IsOut);
+                int watchers = b.Units.Count(e => e.Team != tg.Team && !e.IsOut && IronFeud.Logic.Core.MathUtil.PlanarDistance(e.Position, tg.Position) < 320f && W(tg.Position, e) < 0.45f);
+                float mate = b.Units.Where(e => e.Team == tg.Team && e != tg && !e.IsOut).Select(e => IronFeud.Logic.Core.MathUtil.PlanarDistance(e.Position, tg.Position)).DefaultIfEmpty(999).Min();
+                D($"mates alive {mates}"); D($"watchers {Math.Min(watchers, 3)}"); D(mate > 250 ? "nearest mate >250 m" : mate > 120 ? "nearest mate 120-250 m" : "nearest mate <120 m");
+                D($"doing {tg.Ai!.Action}"); D($"killed by {a?.Chassis.Class.ToString() ?? "?"}"); D(r.Facing == Facing.Rear ? "from behind" : "from front or side"); D(r.Applied == MechSection.Cockpit ? "cockpit" : r.Applied is MechSection.LegLeft or MechSection.LegRight ? "legs" : "torso");
+            };
+            for (int i = 0; i < 300 * 120 && !b.Over; i++)
+            {
+                b.Step(1f / 120f);
+                if (i % 12 != 0) continue;
+                foreach (var u in b.Units)
+                {
+                    if (u.IsOut || u.Ai is not { } ai) continue;
+                    var c = u.Chassis.Class; alive[(int)c] += 0.1f;
+                    void A(string k) => t[(c, k)] = t.GetValueOrDefault((c, k)) + 0.1f;
+                    A($"action {ai.Action}");
+                    float v = MathF.Abs(u.Sim.Locomotion.Body.V) / u.Chassis.VMax;
+                    A(v < 0.05f ? "speed: standing" : v < 0.5f ? "speed: slow" : "speed: fast");
+                    int watchers = b.Units.Count(e => e.Team != u.Team && !e.IsOut && IronFeud.Logic.Core.MathUtil.PlanarDistance(e.Position, u.Position) < 320f && W(u.Position, e) < 0.45f);
+                    A($"watched by {Math.Min(watchers, 3)}");
+                    float mate = b.Units.Where(e => e.Team == u.Team && e != u && !e.IsOut).Select(e => IronFeud.Logic.Core.MathUtil.PlanarDistance(e.Position, u.Position)).DefaultIfEmpty(-1).Min();
+                    if (mate >= 0) A(mate > 250 ? "nearest mate >250 m" : mate > 120 ? "nearest mate 120-250 m" : "nearest mate <120 m");
+                    if (ai.Target is { } tg && ai.Contacts.TryGetValue(tg, out var k))
+                    {
+                        float d = IronFeud.Logic.Core.MathUtil.PlanarDistance(u.Position, tg.Position); dist[(int)c].Add(d);
+                        float best = 0f, longest = 0f; foreach (var mo in u.Sim.Weapons.Mounts) if (!mo.Offline) { best = MathF.Max(best, mo.Spec.OptimalRange); longest = MathF.Max(longest, mo.Spec.Range); }
+                        int inOpt = 0, n = 0; foreach (var mo in u.Sim.Weapons.Mounts) if (!mo.Offline) { n++; if (d <= mo.Spec.OptimalRange) inOpt++; }
+                        A("has target"); if (k.Visible) A("target in sight"); if (ai.FireTarget != null) A("guns on another");
+                        A(n == 0 ? "weapons in best range: none left" : inOpt == n ? "weapons in best range: all" : inOpt == 0 ? "weapons in best range: none" : "weapons in best range: some");
+                        if (d > longest) A("target beyond every gun");
+                        if (tg.Ai?.Target == u) A("target targets me");
+                        if (ai.HoldingFire) A("holding fire");
+                    }
+                }
+            }
+        }
+        for (int c = 0; c < 4; c++)
+        {
+            var cls = (ChassisClass)c; dist[c].Sort();
+            _o.WriteLine($"{cls}: alive {alive[c] / 80f:0} s/game; distance to target p10 {dist[c][dist[c].Count / 10]:0} median {dist[c][dist[c].Count / 2]:0} p90 {dist[c][dist[c].Count * 9 / 10]:0} m");
+            _o.WriteLine("   time: " + string.Join(", ", t.Where(x => x.Key.Item1 == cls).OrderBy(x => x.Key.Item2).Select(x => $"{x.Key.Item2} {100 * x.Value / alive[c]:0}%")));
+            _o.WriteLine($"   deaths ({died[c]}): " + string.Join(", ", deaths.Where(x => x.Key.Item1 == cls).OrderBy(x => x.Key.Item2).Select(x => $"{x.Key.Item2} {x.Value}")));
+        }
+    }
     private readonly Dictionary<BattleUnit, string> _last = new();
 }

@@ -392,7 +392,19 @@ cannon for its small laser, heat sinks +20 %. Lance report, 80 games (kills / su
 | Sluggish only | 0.67 / 44 % / 162 | 0.71 / 31 % / 171 | 0.68 / 26 % / 192 | 0.68 / 24 % / 155 |
 | With the second gun | 0.55 / 46 % / 156 | 0.64 / 29 % / 156 | 0.64 / 27 % / 185 | 0.83 / 31 % / 177 |
 
-Diagnostics: `IRONFEUD_DIAG=1 dotnet test tests/ --filter BalanceDiag.<Lights|LightTrace|LightDoctrineDuel|FocusDuel>`
+**Round first** (after Philipp saw lights "suicide running straight into the enemies"): a light that lost its line of
+sight no longer counted its target as watching it and ran in head-on (200 m to 34 m in a traced game). A target's
+facing is remembered for the sight grace, and through a heavy's or assault's front arc a light stays out at range,
+hugging only from the flank on. 80 games: 35-41, survival 49 % vs 51 % (no measurable difference, kept for the
+behaviour). About half of all light deaths (23 of 44) are the last mech of a beaten lance.
+
+**Per class, 40 lance games** (`BalanceDiag.Classes`): the target is in sight only 36-48 % of the time for every
+class; mediums die focused (31 of 58 deaths with three torsos on them, 19 while cooling in cover); half of the
+assaults' deaths (29 of 58) come with all three teammates alive; deaths from behind are 1-3 per class. Tried and
+dropped: mediums ducking behind cover for 4 s when three enemies are on them (80 games: 35-43, medium survival 30 % vs
+31 %).
+
+Diagnostics: `IRONFEUD_DIAG=1 dotnet test tests/ --filter BalanceDiag.<Lights|LightTrace|LightDoctrineDuel|FocusDuel|Classes>`
 (`IRONFEUD_SEEDS`, `IRONFEUD_SET`, `IRONFEUD_MARGINS`, `IRONFEUD_SEED`, `IRONFEUD_MAP`). Pinned by `AiFocusTests`.
 
 ## Weapons
