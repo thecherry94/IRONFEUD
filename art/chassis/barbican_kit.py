@@ -94,10 +94,12 @@ def legs_bow(rig):
     block shin, and a cloven foot: two thick toes side by side."""
     l1, l2, toe, heel, h = dims(rig)
     both(rig, "HipL", "LegLeft", "hip_ball", lambda: prims.ball(1.25, "hip"), paint="metal")
-    both(rig, "HipL", "LegLeft", "thigh", lambda: prims.tapered_box((1.3, 1.4), (2.1, 2.2), l1 - 1.5, "thigh", chamfer=0.16), at=(0, 0, -l1 + 0.75))
+    both(rig, "HipL", "LegLeft", "thigh", lambda: prims.tapered_box((1.3, 1.4), (2.1, 2.2), l1 - 1.95, "thigh", chamfer=0.16), at=(0, 0, -l1 + 1.2))
+    both(rig, "HipL", "LegLeft", "thigh_neck", lambda: prims.chamfer_box((0.9, 0.8, 0.7), 0.08, "neck"), at=(0, 0, -l1 + 0.95), paint="metal")
     both(rig, "KneeL", "LegLeft", "knee_drum", lambda: prims.drum(0.86, 1.75, 14, "knee"), paint="metal")
     both(rig, "KneeL", "LegLeft", "knee_spike", lambda: P([(0.45, -0.75), (1.55, 0.0), (0.6, 1.0), (0.45, 0.6)], 1.2, "spike", chamfer=0.08))
-    both(rig, "KneeL", "LegLeft", "shin", lambda: prims.chamfer_box((1.55, 1.35, l2 - 1.35), 0.14, "shin"), at=(0, 0, -l2 / 2 - 0.05))
+    both(rig, "KneeL", "LegLeft", "shin", lambda: prims.chamfer_box((1.55, 1.35, l2 - 1.85), 0.14, "shin"), at=(0, 0, -l2 / 2 - 0.3))
+    both(rig, "KneeL", "LegLeft", "shin_neck", lambda: prims.chamfer_box((0.9, 0.8, 0.6), 0.08, "neck"), at=(0, 0, -1.0), paint="metal")
     both(rig, "AnkleL", "LegLeft", "ankle_ball", lambda: prims.ball(0.8, "ankle"), paint="metal")
     for n, x in (("out", -0.66), ("in", 0.66)):
         both(rig, "AnkleL", "LegLeft", "hoof_" + n,

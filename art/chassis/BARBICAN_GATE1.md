@@ -51,3 +51,7 @@ stacked shoulder housings (no domes), a head sunk between the shoulders, legs as
 
 The picked variant goes into the engine line-up as a blockout before any detailing (B was picked from the grey sheet
 alone).
+
+**Result of the redesign:** Philipp picked **F, hunch** ("Let's go with F"). F is `art/chassis/barbican.py` (still the
+grey blockout) with its proportions in `MechChassis.BarbicanBody`; E and G stay as `barbican_e/g.py`. The rejected
+carapace model is in git history (commit 8b201b3).
