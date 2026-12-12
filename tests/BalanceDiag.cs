@@ -402,5 +402,138 @@ public class BalanceDiag
             _o.WriteLine($"   deaths ({died[c]}): " + string.Join(", ", deaths.Where(x => x.Key.Item1 == cls).OrderBy(x => x.Key.Item2).Select(x => $"{x.Key.Item2} {x.Value}")));
         }
     }
+    /// <summary>Why a class does not see its target: who is hiding from whom, how far, and what it does about it.</summary>
+    [Fact]
+    public void Sight()
+    {
+        if (Environment.GetEnvironmentVariable("IRONFEUD_DIAG") != "1") return;
+        var cls = Enum.Parse<ChassisClass>(Environment.GetEnvironmentVariable("IRONFEUD_CLASS") ?? "Assault");
+        var personas = new[] { Personality.Balanced, Personality.Balanced, Personality.Balanced, Personality.Sniper };
+        var t = new Dictionary<(string, string), float>(); var tot = new Dictionary<string, float>();
+        var blind = new List<float>(); var runs = new Dictionary<BattleUnit, float>();
+        for (uint seed = 1; seed <= 20; seed++)
+        foreach (string map in new[] { "nml", "arena" })
+        {
+            var b = new BattleSim(map == "nml" ? ArenaMap.NoMansLand(seed) : ArenaMap.Arena(seed), seed * 13);
+            for (int team = 0; team < 2; team++)
+            {
+                float sign = team == 0 ? 1f : -1f;
+                for (int i = 0; i < 4; i++)
+                {
+                    var model = (ChassisClass)i switch { ChassisClass.Light => seed % 2 == 1 ? MechModel.Sicklefoot : MechModel.Bodkin, ChassisClass.Medium => seed % 2 == 1 ? MechModel.Bascinet : MechModel.Brigandine, ChassisClass.Heavy => seed % 4 < 2 ? MechModel.Harrow : MechModel.Pavise, _ => MechModel.Barbican };
+                    b.AddUnit($"{team}-{i}", team, MechChassis.Create((ChassisClass)i, model), new Vector3((-45f + 30f * i) * sign, 0, sign * ArenaMap.ArenaSpawnZ), team == 0 ? 0f : MathF.PI, personas[i]);
+                }
+            }
+            for (int i = 0; i < 300 * 120 && !b.Over; i++)
+            {
+                b.Step(1f / 120f);
+                if (i % 12 != 0) continue;
+                foreach (var u in b.Units)
+                {
+                    if (u.IsOut || u.Chassis.Class != cls || u.Ai is not { } ai) continue;
+                    tot[map] = tot.GetValueOrDefault(map) + 0.1f;
+                    void A(string k) => t[(map, k)] = t.GetValueOrDefault((map, k)) + 0.1f;
+                    int seen = ai.Contacts.Count(c => !c.Key.IsOut && c.Value.Visible);
+                    A(seen == 0 ? "sees: nobody" : seen == 1 ? "sees: one enemy" : "sees: two or more");
+                    if (ai.Target is not { } tg || !ai.Contacts.TryGetValue(tg, out var k)) { A("no target"); continue; }
+                    if (k.Visible) { A("target in sight"); if (runs.Remove(u, out float since)) blind.Add(b.Time - since); continue; }
+                    runs.TryAdd(u, b.Time);
+                    A("target NOT in sight");
+                    float d = IronFeud.Logic.Core.MathUtil.PlanarDistance(u.Position, tg.Position);
+                    float sig = b.SignatureOf(tg, u.Team);
+                    Vector3 eye = u.Volume(MechSection.Cockpit).Center;
+                    bool tooFar = d >= AiPilot.SensorRange * u.Sim.SensorQuality * sig;
+                    // Would standing up straight on flat ground here see it? Raise the eye: is it the ground right in front of me (I am in a hole) or something near the target?
+                    Vector3 aim = tg.Position + Vector3.UnitY * k.AimHeight;
+                    bool fromAbove = b.Map.LineClear(eye + Vector3.UnitY * 6f, aim), topOfIt = b.Map.LineClear(eye, tg.Position + Vector3.UnitY * (k.EyeHeight + 1f));
+                    A(tooFar ? "  why: beyond sensor range (signature)" : fromAbove ? "  why: my own ground (6 m higher would see it)" : topOfIt ? "  why: it is hull-down (I see over its top)" : "  why: solid cover between us");
+                    A(d < 150 ? "  at <150 m" : d < 300 ? "  at 150-300 m" : "  at >300 m");
+                    A($"  doing {ai.Action}"); A(MathF.Abs(u.Sim.Locomotion.Body.V) < 0.05f * u.Chassis.VMax ? "  standing" : "  moving");
+                    A(seen > 0 ? "  but sees another enemy" : "  and sees nobody");
+                    if (ai.FireTarget != null) A("  guns on another");
+                    A(b.TeamFocus.GetValueOrDefault(u.Team) == tg ? "  target is the lance's call" : "  target is its own pick");
+                    A(b.Time - k.LastSeen < 2.5f ? "  seen <2.5 s ago" : b.Time - k.LastSeen < 8f ? "  seen 2.5-8 s ago" : "  seen >8 s ago");
+                }
+            }
+        }
+        foreach (string map in tot.Keys)
+            _o.WriteLine($"{cls} on {map}: " + string.Join(", ", t.Where(x => x.Key.Item1 == map).OrderBy(x => x.Key.Item2.StartsWith("  ") ? 1 : 0).ThenByDescending(x => x.Value).Select(x => $"{x.Key.Item2.Trim()} {100 * x.Value / tot[map]:0}%")));
+        blind.Sort();
+        if (blind.Count > 0) _o.WriteLine($"  stretches without sight of the target: {blind.Count}, median {blind[blind.Count / 2]:0.0} s, p90 {blind[blind.Count * 9 / 10]:0.0} s, total {blind.Sum() / 80f:0} s/game");
+    }
+    /// <summary>
+    /// The A/B test for an AI change: lance against lance, one side with the change and one without, both spawn sides,
+    /// both maps, battles in parallel. 80 games resolve nothing smaller than about ±9 wins; use IRONFEUD_SEEDS=80 (320
+    /// games, ±18) before deciding. IRONFEUD_AB picks the change (see <see cref="Changes"/>).
+    /// </summary>
+    [Fact]
+    public void Ab()
+    {
+        if (Environment.GetEnvironmentVariable("IRONFEUD_DIAG") != "1") return;
+        int seeds = int.Parse(Environment.GetEnvironmentVariable("IRONFEUD_SEEDS") ?? "80");
+        foreach (string name in (Environment.GetEnvironmentVariable("IRONFEUD_AB") ?? "nothing").Split(','))
+        {
+            var (with, without) = Changes[name];
+            foreach (var m in Enum.GetValues<MechModel>()) MechChassis.Create(MechChassis.NativeClass(m), m); // warm the hit-data cache before going parallel
+            var personas = new[] { Personality.Balanced, Personality.Balanced, Personality.Balanced, Personality.Sniper };
+            var games = (from seed in Enumerable.Range(1, seeds) from map in new[] { "nml", "arena" } from side in new[] { 0, 1 } select (Seed: (uint)seed, Map: map, Side: side)).ToArray();
+            int wins = 0, losses = 0; var stat = new double[2, 4, 6]; var gate = new object(); double length = 0;
+            System.Threading.Tasks.Parallel.ForEach(games, g =>
+            {
+                var b = new BattleSim(g.Map == "nml" ? ArenaMap.NoMansLand(g.Seed) : ArenaMap.Arena(g.Seed), g.Seed * 13);
+                for (int team = 0; team < 2; team++)
+                {
+                    float sign = team == 0 ? 1f : -1f;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var model = (ChassisClass)i switch { ChassisClass.Light => g.Seed % 2 == 1 ? MechModel.Sicklefoot : MechModel.Bodkin, ChassisClass.Medium => g.Seed % 2 == 1 ? MechModel.Bascinet : MechModel.Brigandine, ChassisClass.Heavy => g.Seed % 4 < 2 ? MechModel.Harrow : MechModel.Pavise, _ => MechModel.Barbican };
+                        var u = b.AddUnit($"{team}-{i}", team, MechChassis.Create((ChassisClass)i, model), new Vector3((-45f + 30f * i) * sign, 0, sign * ArenaMap.ArenaSpawnZ), team == 0 ? 0f : MathF.PI, personas[i]);
+                        (team == g.Side ? with : without)(u, b);
+                    }
+                }
+                var local = new double[2, 4, 6]; // dealt, survived, kills, seconds alive, seconds with the target in sight, shots hit / fired
+                b.Damaged += (t, r, _, a) => { if (a != null && r.SectionDestroyed && r.StatusAfter != MechStatus.Operational) local[a.Team == g.Side ? 0 : 1, (int)a.Chassis.Class, 2]++; };
+                for (int i = 0; i < 300 * 120 && !b.Over; i++)
+                {
+                    b.Step(1f / 120f);
+                    if (i % 12 != 0) continue;
+                    foreach (var u in b.Units)
+                    {
+                        if (u.IsOut) continue;
+                        int w = u.Team == g.Side ? 0 : 1, c = (int)u.Chassis.Class;
+                        local[w, c, 3] += 0.1;
+                        if (u.Ai!.Target is { } tg && u.Ai.Contacts.TryGetValue(tg, out var k) && k.Visible) local[w, c, 4] += 0.1;
+                    }
+                }
+                foreach (var u in b.Units)
+                {
+                    int w = u.Team == g.Side ? 0 : 1, c = (int)u.Chassis.Class;
+                    local[w, c, 0] += u.Stats.DamageDealt; local[w, c, 1] += u.IsOut ? 0 : 1; local[w, c, 5] += u.Stats.Shots > 0 ? (double)u.Stats.Hits / u.Stats.Shots : 0;
+                }
+                int left0 = b.Units.Count(u => u.Team == g.Side && !u.IsOut), left1 = b.Units.Count(u => u.Team != g.Side && !u.IsOut);
+                lock (gate)
+                {
+                    if (left0 > 0 && left1 == 0) wins++; else if (left1 > 0 && left0 == 0) losses++;
+                    length += b.Time;
+                    for (int w = 0; w < 2; w++) for (int c = 0; c < 4; c++) for (int k = 0; k < 6; k++) stat[w, c, k] += local[w, c, k];
+                }
+            });
+            int n = games.Length;
+            _o.WriteLine($"{name}: with it the lance wins {wins}, loses {losses} of {n} (noise about ±{MathF.Sqrt(n):0}); mean battle {length / n:0} s");
+            for (int w = 0; w < 2; w++)
+                _o.WriteLine($"  {(w == 0 ? "with   " : "without")}: " + string.Join(" | ", Enumerable.Range(0, 4).Select(c => $"{(ChassisClass)c} dealt {stat[w, c, 0] / n,3:0}, survived {100 * stat[w, c, 1] / n,2:0}%, kills {stat[w, c, 2] / n:0.00}, target in sight {100 * stat[w, c, 4] / Math.Max(1, stat[w, c, 3]),2:0}%, hits {100 * stat[w, c, 5] / n,2:0}%")));
+        }
+    }
+
+    /// <summary>The changes <see cref="Ab"/> can test: how to set a pilot up with the change, and without it.</summary>
+    private static readonly Dictionary<string, (Action<BattleUnit, BattleSim> With, Action<BattleUnit, BattleSim> Without)> Changes = new()
+    {
+        ["focus"] = ((_, _) => { }, (u, b) => { u.Ai!.TargetMargin = 0f; b.FocusMargin[u.Team] = 0f; }),
+        ["light plan"] = ((_, _) => { }, (u, _) => u.Ai!.Doctrine = AiPilot.LightDoctrine.None),
+        ["round first"] = ((_, _) => { }, (u, _) => u.Ai!.Doctrine = AiPilot.LightDoctrine.All & ~AiPilot.LightDoctrine.RoundFirst),
+        ["leg rear"] = ((_, _) => { }, (u, _) => u.Ai!.Doctrine = AiPilot.LightDoctrine.All & ~AiPilot.LightDoctrine.LegRear),
+        ["loiter"] = ((_, _) => { }, (u, _) => u.Ai!.Doctrine = AiPilot.LightDoctrine.All & ~AiPilot.LightDoctrine.Loiter),
+        ["nothing"] = ((_, _) => { }, (_, _) => { }),
+    };
     private readonly Dictionary<BattleUnit, string> _last = new();
 }

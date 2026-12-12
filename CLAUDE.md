@@ -155,7 +155,7 @@ verdict on the set in the engine, then detailing one chassis at a time, hit boxe
 primary target (switch margin, steadier lance call, guns free for targets of opportunity: 13 -> 6-8 target changes a
 minute); lights fight to a plan (loiter, harass, strike, break off; survival 28 -> 53 % against the old light);
 heavies and assaults turn slower and the assault carries a second big gun. Direction: a strong class AI per weight
-class first, specialisations (light scout / flanker / support, ...) later as a layer on top. Open items: lights' rear damage is still under 10 % (the distraction is the value: measure it at lance level), the other three class AIs, AI pilot skill levels (Philipp: "novice,
+class first, specialisations (light scout / flanker / support, ...) later as a layer on top. The session then stopped for a discussion of direction: read docs/retrospective-2026-12-12.md before resuming balance or AI work. Open items: lights' rear damage is still under 10 % (the distraction is the value: measure it at lance level), the other three class AIs, AI pilot skill levels (Philipp: "novice,
 cadet, soldier, specialist, veteran, or something like that"; the AI currently out-shoots a human player), lights land few kills since the loadout rework
 (0.38/game; missions and scouting should give them jobs), ammunition rarely runs dry in arena fights, falls, melee and stumble steps (capture point), lancemate orders,
 chassis data files / `.tres` for editor tuning, heavies still lead kills in lances (80 games: ~1.0/game vs
