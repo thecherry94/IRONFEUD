@@ -121,9 +121,12 @@ def detail(rig):
     l1 = rig.child_offset("HipL", "KneeL").length
     l2 = rig.child_offset("KneeL", "AnkleL").length
 
-    # A ram down each calf, behind the blade.
+    # A ram down each calf, behind the blade, with a lug at each end.
+    kit.both(rig, "KneeL", "LegLeft", "ram_lug", lambda: prims.drum(0.14, 0.44, 8, "lug"), at=(0, -0.92, -1.5), paint="metal")
+    kit.both(rig, "AnkleL", "LegLeft", "heel_lug", lambda: prims.drum(0.14, 0.6, 8, "lug"), at=(0, -0.62, -0.2), paint="metal")
     for side in ("L", "R"):
-        greebles.piston(rig, f"calf_{side.lower()}", "Knee" + side, (0, -0.55, -0.6), "Ankle" + side, (0, -0.55, 0.15), 0.1, 0.06)
+        # From the tip of the shin fin down to a lug on the heel spur.
+        greebles.piston(rig, f"calf_{side.lower()}", "Knee" + side, (0, -0.92, -1.5), "Ankle" + side, (0, -0.62, -0.2), 0.1, 0.06)
 
     # A vent low on the back of the centre torso, a lamp on each side of the chest, an antenna on the left yoke, a
     # brow over the canopy.
@@ -141,7 +144,7 @@ def detail(rig):
 
     # Unit numbers on the outer faces of the nacelles.
     for n, sx in (("l", -1), ("r", 1)):
-        greebles.decal(rig, f"nacelle_{n}", "Torso", (sx * (NACELLE_X + 0.74), -1.3, 2.9), (sx, 0, 0), 0.7)
+        greebles.decal(rig, f"nacelle_{n}", "Torso", (sx * (NACELLE_X + 0.74), -1.27, 2.4), (sx, 0, 0), 0.7)
 
     # What shows on a wreck: arm stumps, severed cables on every wound, the canopy shot out.
     def wires(joint, section, name, at, rot, count, length, spread, seed):

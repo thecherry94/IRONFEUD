@@ -190,6 +190,20 @@ class Validate(unittest.TestCase):
         ok["height"] = [1.0, 2.0]
         self.assertEqual(checks(validate.run(self.rig, envelope=ok)), ["envelope"])
 
+    def test_a_ram_end_in_the_air_fails_and_one_on_a_part_passes(self):
+        from mechkit import greebles
+        knee = [p for p in self.rig.parts if p.parent is self.rig.joints["KneeL"]][0]
+        on_part = knee.matrix_world @ knee.data.vertices[0].co
+        local = self.rig.joints["KneeL"].matrix_world.inverted() @ on_part
+        ankle = [p for p in self.rig.parts if p.parent is self.rig.joints["AnkleL"]][0]
+        on_foot = self.rig.joints["AnkleL"].matrix_world.inverted() @ (ankle.matrix_world @ ankle.data.vertices[0].co)
+        greebles.piston(self.rig, "good", "KneeL", tuple(local), "AnkleL", tuple(on_foot))
+        self.assertNotIn("piston_anchor", checks(validate.run(self.rig)))
+        greebles.piston(self.rig, "bad", "KneeL", (0, -3.0, -0.5), "AnkleL", tuple(on_foot))
+        fails = [f for f in validate.run(self.rig) if f.check == "piston_anchor"]
+        self.assertEqual(len(fails), 1)
+        self.assertIn("Piston__bad__A", fails[0].detail)
+
     def test_hit_fit_reports_and_gates(self):
         fit = validate.hit_fit(self.rig)
         for view in ("front", "side"):

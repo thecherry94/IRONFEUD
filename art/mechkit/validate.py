@@ -1,6 +1,6 @@
 """Hard checks on a built chassis. Everything measurable is asserted here; a failure fails the build.
 
-Checks: name, identity, joint_has_parts, mount_anchor, degenerate, loose, normals, symmetry, triangles, z_fight, connected, clip,
+Checks: name, identity, joint_has_parts, mount_anchor, piston_anchor, degenerate, loose, normals, symmetry, triangles, z_fight, connected, clip,
 envelope (when an envelope is given), hit_fit (when thresholds are given).
 """
 import re
@@ -14,6 +14,7 @@ from mathutils.bvhtree import BVHTree
 from . import rig as rigmod
 
 PART = re.compile(r"^([A-Za-z]+)__(" + "|".join(rigmod.SECTIONS) + r")__([a-z0-9_]+?)(__wreck)?$")
+PISTON_REACH = 0.08  # a ram end may stand this far off the part it is bolted to
 EMPTY_JOINTS = {"LegRootL", "LegRootR"}  # joints that carry no parts by design
 
 
@@ -354,6 +355,26 @@ def run(rig, envelope=None, budget=80000, hit_thresholds=None):
     for empty, m in zip(rig.mounts, rig.data["mounts"]):
         if empty.parent is not rig.joints[m["joint"]] or (empty.location - rigmod.to_blender(m["pos"])).length > 1e-3:
             add("mount_anchor", f"{empty.name} is off its anchor on {m['joint']}")
+
+    # A ram must be bolted to something: each end within a few centimetres of a part that follows the same joint
+    # (Philipp: "The leg to foot hydraulics don't connect": both ends hung in the air beside the leg).
+    rig.apply_pose("stand")
+    for e in rig.extras:
+        if not e.name.startswith("Piston__"):
+            continue
+        at = e.matrix_world.translation
+        nearest = None
+        for part in rig.parts:
+            if part.parent is not e.parent or part.name.endswith("__wreck") or "__wpn_" in part.name:
+                continue
+            bm = _bm(part, world=True)
+            hit = BVHTree.FromBMesh(bm, epsilon=0.0).find_nearest(at)
+            bm.free()
+            if hit[0] is not None and (nearest is None or hit[3] < nearest):
+                nearest = hit[3]
+        if nearest is None or nearest > PISTON_REACH:
+            gap = "no part on that joint" if nearest is None else f"{nearest:.2f} m from the nearest part"
+            add("piston_anchor", f"{e.name} hangs in the air on {e.parent.name}: {gap}")
 
     triangles = 0
     for obj, m in named:

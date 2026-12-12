@@ -100,8 +100,8 @@ def detail(rig):
     l1 = rig.child_offset("HipL", "KneeL").length
     l2 = rig.child_offset("KneeL", "AnkleL").length
     for side in ("L", "R"):
-        greebles.piston(rig, f"thigh_{side.lower()}", "Hip" + side, (0, -0.95, -0.5), "Knee" + side, (0, -0.75, -0.55), 0.16, 0.09)
-        greebles.piston(rig, f"calf_{side.lower()}", "Knee" + side, (0, -0.9, -0.9), "Ankle" + side, (0, -1.0, 0.1), 0.13, 0.075)
+        greebles.piston(rig, f"thigh_{side.lower()}", "Hip" + side, (0, -0.95, -0.5), "Knee" + side, (0, -0.55, -0.55), 0.16, 0.09)
+        greebles.piston(rig, f"calf_{side.lower()}", "Knee" + side, (0, -0.45, -1.0), "Ankle" + side, (0, -0.95, -0.3), 0.13, 0.075)
 
     # Vents: two on the back of the centre torso, one on the back of each side torso.
     for sx in (-0.62, 0.62):
