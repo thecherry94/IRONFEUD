@@ -338,6 +338,63 @@ The siege cannon kills a light (60 torso HP) with one clean torso hit, but its 2
 200 m: a running light is gone by then. Weapons carry their look (length, calibre, barrels/lenses); the rig builds
 them at each model's arm mount point and flashes, beams, shells and impacts scale with damage.
 
+## Target focus and the light's plan (2026-12-12)
+
+Direction (Philipp): a strong class AI per weight class first; specialisations later as a lighter layer on top
+(lights: scout, flanker, support; the class sets the plan, the specialisation shifts weights and adds one signature
+behaviour, and must show in a measurable number).
+
+**Target focus, every class.** Measured in lance battles: every pilot changed target 12-14 times a minute; ~70 % of
+the changes came from the target being out of sight for one think (0.35 s), and the lance's focus call itself changed
+11 times a minute (re-picked every second from who sees whom). Now:
+- *Primary target* (`AiPilot.Target`): kept unless another scores better by `TargetMargin` (0.75). The reasons to
+  switch at once are worth more than the margin (shots landing, something at the back, a kill on offer, ward in
+  danger) or exempt from it (the lance's call; the target out of sight for `SightGrace` 2.5 s, or out of reach).
+  Legs, plan and intent follow the primary.
+- *Gun target* (`AiPilot.FireTarget`): while the primary cannot be shot (out of sight or reach) the guns take the best
+  target that can. Back to the primary the moment it shows.
+- *Lance call* (`BattleSim.Coordinate`): the call stands while anyone has seen that enemy within the grace time, unless
+  another beats it by `FocusMargin` (1 = one pilot's sight). 11 -> 3.6 changes a minute.
+- Result (focused lance vs freely re-picking one, 80 games each): 42-38 at margin 0.5, 39-41 at 0.9; 6-8 changes a
+  minute against 13. Tried and dropped because the lance lost: a hard 8 s lock (33-46), and keeping the guns on a
+  target out of sight (35-44; three variants). Model: MMO threat tables (a pull margin, 110 % / 130 % in WoW Classic)
+  plus utility scoring with inertia; the split between a slow primary threat and the gun follows Killzone's primary
+  threat for positioning.
+
+**The light's plan** (`AiPilot.Plan`, shown in the inspector; each part switchable through `AiPilot.Doctrine` to
+measure it). Measured before: below half speed 49 % of a fight, 19 reversals a minute (top cause: the circle reversing
+on a timer), 74 % of damage taken while slow, behind the target 6 % of the time, two or more enemies on it 37 % of the
+time; one traced light ran 340 m ahead of its lance, closed to 66 m on three enemies and stopped to cool.
+- No timer reversals: the circle turns only when coming about (3.5 s) gets it to the back sooner by 2 s (`CircleSide`).
+  Throttle stays at 0.9 through turns while the way ahead is walkable.
+- *Loiter*: nobody of its lance within 260 m of the target: wait 270 m out on the lance's side of it, on a 40 m circle.
+- *Harass*: the target's torso is on it (within 0.45 rad) and it is in the front arc: keep 200 m, crossing.
+- *Strike*: on the flank or behind, or the target looks elsewhere: round to the back and in. Against a heavy or an
+  assault the goal is the back of the *legs* (they twist 83 and 66 degrees), on the tightest circle that out-turns them.
+- *Break off*: two or more torsos on it within 280 m: 3 s away from them and toward the lance.
+- Cooling and retreating use the same plan from further out: a light does not park with an enemy known.
+- Targets: prefers what its lance is on (+0.5), what it is already round the back of, not what is watching it.
+- Result, new light vs old in otherwise equal lances (40 games): lance 24-16, light survival 53 % vs 28 %, kills 0.68
+  vs 0.28, damage 165 vs 145. Single parts (40 games each, noisy): standoff 27-13, the rest within noise.
+- Not achieved: rear damage stays 7-9 % of a light's damage. It reaches a rear arc 4-5 times a game for 1.3-1.7 s; the
+  target's torso ends most visits within a second. Philipp: expected, the distraction is the value. Made no
+  difference and were dropped: ignoring a nearby light or medium that is not on it; striking from 0.6x gun range.
+- Open: lights still spend ~31 % of a fight below half speed (re-accelerating: 0 -> top speed takes 3.6 s; the
+  rough-ground cap on No Man's Land; jumps), and the lance-level value of the distraction is not measured yet.
+
+**Sluggish heavies and assaults** (Philipp: assaults "slow, sluggish and extremely heavy with a fuckton of
+firepower"). Heavy legs 0.8 -> 0.65 rad/s, torso 1.5 -> 1.2; assault legs 0.6 -> 0.42, torso 1.2 -> 0.8, a heavy
+cannon for its small laser, heat sinks +20 %. Lance report, 80 games (kills / survived / dealt):
+
+| | Light | Medium | Heavy | Assault |
+|---|---|---|---|---|
+| Before | 0.59 / 44 % / 164 | 0.65 / 30 % / 179 | 0.68 / 30 % / 193 | 0.71 / 33 % / 157 |
+| Sluggish only | 0.67 / 44 % / 162 | 0.71 / 31 % / 171 | 0.68 / 26 % / 192 | 0.68 / 24 % / 155 |
+| With the second gun | 0.55 / 46 % / 156 | 0.64 / 29 % / 156 | 0.64 / 27 % / 185 | 0.83 / 31 % / 177 |
+
+Diagnostics: `IRONFEUD_DIAG=1 dotnet test tests/ --filter BalanceDiag.<Lights|LightTrace|LightDoctrineDuel|FocusDuel>`
+(`IRONFEUD_SEEDS`, `IRONFEUD_SET`, `IRONFEUD_MARGINS`, `IRONFEUD_SEED`, `IRONFEUD_MAP`). Pinned by `AiFocusTests`.
+
 ## Weapons
 | | cannon (right arm) | laser (left arm) |
 |---|---|---|

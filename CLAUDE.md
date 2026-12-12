@@ -66,6 +66,7 @@ dotnet test tests/                 # pure-logic unit tests (xUnit)
 # --map=nml|hills|flat picks the battle map (T cycles; No Man's Land is the default); --seed=N varies it:
 godot --path . --resolution 960x540 --fixed-fps 30 --write-movie /tmp/ironfeud-cap/f.png --quit-after 600 -- --watch=2v2
 dotnet test tests/ --filter AiDuels --logger "console;verbosity=detailed"   # headless AI duel summary
+IRONFEUD_DIAG=1 dotnet test tests/ --filter BalanceDiag.FocusDuel --logger "console;verbosity=detailed"   # AI A/B diagnostics: Lights, LightTrace, LightDoctrineDuel, FocusDuel
 # Mech models (docs/superpowers/specs/2026-12-11-visual-redesign-design.md). MechChassis is the only source of dimensions:
 IRONFEUD_RIGEXPORT=1 dotnet test tests/ --filter RigData              # chassis -> art/rigdata/*.json (a test fails when stale)
 tools/blender.sh --background --python art/build.py -- harrow --review --export   # build, validate, review sheets (art/out/harrow/), assets/mechs/harrow.glb
@@ -149,7 +150,12 @@ set (rules and freedoms: art/chassis/ROSTER.md): seven chassis, one body plan ea
 (`MechChassis.Place` / `Move`, a `Centre` hardpoint), a seventh chassis (Pavise, heavy walker pod), and a silhouette
 check between every pair (`python3 art/roster.py`). All seven are in the game as rough blockouts (grey masses with
 the paint shader; hit volumes provisional, the new per-chassis loadouts and moving parts not built). Next: his
-verdict on the set in the engine, then detailing one chassis at a time, hit boxes, loadouts, balance. Open items: AI pilot skill levels (Philipp: "novice,
+verdict on the set in the engine, then detailing one chassis at a time, hit boxes, loadouts, balance. 2026-12-12 (later), balance and AI after the roster
+(docs/combat-ai.md, "Target focus and the light's plan"): armour factor per class and small weapons up; pilots hold a
+primary target (switch margin, steadier lance call, guns free for targets of opportunity: 13 -> 6-8 target changes a
+minute); lights fight to a plan (loiter, harass, strike, break off; survival 28 -> 53 % against the old light);
+heavies and assaults turn slower and the assault carries a second big gun. Direction: a strong class AI per weight
+class first, specialisations (light scout / flanker / support, ...) later as a layer on top. Open items: lights' rear damage is still under 10 % (the distraction is the value: measure it at lance level), the other three class AIs, AI pilot skill levels (Philipp: "novice,
 cadet, soldier, specialist, veteran, or something like that"; the AI currently out-shoots a human player), lights land few kills since the loadout rework
 (0.38/game; missions and scouting should give them jobs), ammunition rarely runs dry in arena fights, falls, melee and stumble steps (capture point), lancemate orders,
 chassis data files / `.tres` for editor tuning, heavies still lead kills in lances (80 games: ~1.0/game vs
