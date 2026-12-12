@@ -542,7 +542,7 @@ public sealed class MechChassis
                 c.Steadier(0.55f, 0.7f, 0.5f);
                 // Bigger and tougher, a ponderous run.
                 c.Scaled(1.15f);
-                c.SetSpeed(16.5f, rev: 4.5f, accel: 4f, decel: 7f, omega: 0.8f, omegaAccel: 2f, twistRate: 1.5f, aimRate: 1f);
+                c.SetSpeed(16.5f, rev: 4.5f, accel: 4f, decel: 7f, omega: 0.65f, omegaAccel: 2f, twistRate: 1.2f, aimRate: 1f);
                 c.TurnSpeedPenalty = 0.45f;
                 c.SetArmour(140f, 60f, 95f, 6f);
                 c.HeatDissipation = 0.065f; // big guns need big heat sinks
@@ -551,11 +551,13 @@ public sealed class MechChassis
             case ChassisClass.Assault:
                 c.Steadier(0.5f, 0.65f, 0.45f);
                 // The wall: never quite breaks into a run, heaviest armour.
+                // Sluggish by design (Philipp, 2026-12-12): legs 24 deg/s, torso 46 deg/s. Its back is there for whoever gets
+                // round it; what it faces gets the most firepower in the game.
                 c.Scaled(1.3f);
-                c.SetSpeed(11f, rev: 3.5f, accel: 2.8f, decel: 5f, omega: 0.6f, omegaAccel: 1.5f, twistRate: 1.2f, aimRate: 0.9f);
+                c.SetSpeed(11f, rev: 3.5f, accel: 2.8f, decel: 5f, omega: 0.42f, omegaAccel: 1.5f, twistRate: 0.8f, aimRate: 0.9f);
                 c.TurnSpeedPenalty = 0.4f;
                 c.SetArmour(180f, 75f, 120f, 7f);
-                c.HeatDissipation = 0.075f;
+                c.HeatDissipation = 0.09f; // the most guns on the field, and the sinks to run them
                 c.CollapseTime = 2f;
                 break;
         }
@@ -616,7 +618,7 @@ public sealed class MechChassis
             ChassisClass.Medium => [new(WeaponSpec.SmallLaser, Hardpoint.ChestLeft), new(WeaponSpec.MachineGun, Hardpoint.ChestRight)],
             ChassisClass.Heavy => [new(WeaponSpec.Laser, Hardpoint.ChestLeft), new(WeaponSpec.MachineGun, Hardpoint.ChestRight)],
             _ => [new(WeaponSpec.Laser, Hardpoint.ChestLeft), new(WeaponSpec.Laser, Hardpoint.ChestRight),
-                  new(WeaponSpec.StrikeRack, Hardpoint.Rack), new(WeaponSpec.SmallLaser, Hardpoint.LeftArm)],
+                  new(WeaponSpec.StrikeRack, Hardpoint.Rack), new(WeaponSpec.HeavyCannon, Hardpoint.LeftArm)],
         };
         c.Loadout = [.. c.Loadout, .. extra];
         c.PointDefense = cls == ChassisClass.Assault ? 1 : 0;

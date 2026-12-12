@@ -29,7 +29,7 @@
   { "index": 2, "hardpoint": "Centre", "weapon": "laser", "joint": "Torso", "pos": [-0.7995, 0.7501, -2.899] },
   { "index": 3, "hardpoint": "Centre", "weapon": "laser", "joint": "Torso", "pos": [0.7995, 0.7501, -2.899] },
   { "index": 4, "hardpoint": "Rack", "weapon": "strike_rack", "joint": "Torso", "pos": [0.897, 5.473, 2.197] },
-  { "index": 5, "hardpoint": "RightArm", "weapon": "small_laser", "joint": "ElbowR", "pos": [0, 0, -3.1005] }
+  { "index": 5, "hardpoint": "RightArm", "weapon": "heavy_cannon", "joint": "ElbowR", "pos": [0, 0, -3.1005] }
  ],
  "poses": {
   "stand": {
