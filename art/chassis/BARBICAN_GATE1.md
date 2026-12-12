@@ -1,5 +1,9 @@
 # Barbican, gate 1: silhouette variants (2026-12-12)
 
+**Result:** Philipp picked **B, carapace** ("Let's go with B now"). B is now `art/chassis/barbican.py` with its
+proportions in `MechChassis.BarbicanBody` and its weapon layout in `ApplyDesign`; A, C and D stay as
+`barbican_a/c/d.py`.
+
 Four grey blockouts, each a different answer to "what is the assault: the wall". Same weapons in all four (siege cannon, heavy laser, small laser, two lasers, strike rack), shown with the real
 weapon models, but each variant carries them differently (Philipp: "We need more weapon mounting slot variety"):
 placement is part of the design (`MechChassis.Place`). Every variant has its own legs, feet, joints, arms and pelvis (`barbican_kit.py`). Build one with

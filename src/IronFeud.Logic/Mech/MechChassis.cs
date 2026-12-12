@@ -384,6 +384,13 @@ public sealed class MechChassis
             case MechModel.Barbican:
                 // The slowest, narrowest twist in the roster, the most armour, the steadiest; a cowled visor. Later:
                 // bracing, logistics cost, short sensors.
+                // Its weapons: the chest pair becomes a chin battery in the centre torso; the main gun leaves the arm
+                // for the top of the shell over the right shoulder (it aims with the torso and outlives the arm); a
+                // second left-arm weapon, if it has one, moves to the emptied right shroud.
+                c.Move(Hardpoint.ChestLeft, 0, Hardpoint.Centre, c.ChestMountLeft / c.Scale);
+                c.Move(Hardpoint.ChestRight, 0, Hardpoint.Centre, c.ChestMountRight / c.Scale);
+                c.Move(Hardpoint.RightArm, 0, Hardpoint.ChestRight, new Vector3(2.31f, 3.35f, -0.69f));
+                c.Move(Hardpoint.LeftArm, 1, Hardpoint.RightArm, c.RightArmMount / c.Scale);
                 c.TwistMax = 1.05f;
                 c.TwistRate = 1.1f;
                 c.TorsoHp *= 1.1f;
@@ -743,48 +750,62 @@ public sealed class MechChassis
     };
 
     /// <summary>
-    /// Barbican at reference size: stubby legs on very large feet, a very wide, deep chest with the shoulder line well
-    /// above a narrow visor slit under a flat brow plate (a cowled cockpit), arms hanging wide.
+    /// Barbican at reference size: the "carapace" (picked at gate 1, 2026-12-12). A low sloped shell with a wide rim
+    /// that overhangs the hips, on short slab legs with long sled feet; the cockpit is a slit in the glacis; short arms
+    /// set under the rim, each forearm a round gun shroud. Its weapons are placed in <see cref="ApplyDesign"/>: the
+    /// siege cannon rides on top of the shell over the right shoulder.
     /// </summary>
     private static MechChassis BarbicanBody() => new()
     {
-        L1 = 3.0f,
-        L2 = 3.1f,
+        L1 = 2.08f,
+        L2 = 2.15f,
         AnkleHeight = 0.8f,
-        HipWidth = 1.8f,
+        HipWidth = 1.92f,
         HipRootY = -0.2f,
         StanceExtension = 0.75f, // crouched: stubby legs need bend in reserve for trenches and mounds
-        ToeLength = 2.2f,
-        HeelLength = 1.4f,
+        ToeLength = 2.3f,
+        HeelLength = 1.3f,
 
-        TorsoBaseY = 0.55f,
-        TorsoY = 0.6f,
-        ShoulderOffset = new Vector3(3.15f, 2.55f, 0.1f),
-        ElbowOffset = new Vector3(0.5f, -2.0f, 0f),
+        TorsoBaseY = 0.54f,
+        TorsoY = 0.385f,
+        ShoulderOffset = new Vector3(3.92f, 0.385f, -0.615f), // on the edge of the shell's rim, forward of the hips
+        ElbowOffset = new Vector3(0.654f, -0.86f, -0.23f), // the shroud hangs outboard of the rim, free to rise past it
         AimOriginY = 1.6f,
-        HeadOffset = new Vector3(0f, 1.7f, -1.45f),
-        ArmSwing = 0.6f,
+        HeadOffset = new Vector3(0f, 1.35f, -2.5f),
+        ArmSwing = 0.4f,
 
-        RightArmMount = new Vector3(0f, 0.05f, -2.1f),
-        LeftArmMount = new Vector3(0f, 0.05f, -2.1f),
-        TorsoMount = new Vector3(1.4f, 3.4f, 0.3f),
-        PointDefenseMount = new Vector3(-1.5f, 3.35f, 0.4f),
+        RightArmMount = new Vector3(0f, 0f, -2.0f), // the mouth of the forearm shroud
+        LeftArmMount = new Vector3(0f, 0f, -2.0f),
+        TorsoMount = new Vector3(-1.02f, 4.08f, 0.77f), // the rack on the rear deck, left
+        PointDefenseMount = new Vector3(-2.2f, 3.2f, -0.4f),
 
-        ChestMountLeft = new Vector3(-1.7f, 0.9f, -1.75f),
-        ChestMountRight = new Vector3(1.7f, 0.9f, -1.75f),
-        TorsoHitOffset = new Vector3(0f, 1.5f, 0f),
-        TorsoHitRadius = 2.75f,
-        ArmHitOffset = new Vector3(0f, 0f, -1.7f),
-        ArmHitRadius = 1.5f,
-        LegsHitRadius = 2.2f,
-        CockpitHitOffset = new Vector3(0f, 0f, -0.45f),
+        ChestMountLeft = new Vector3(-0.615f, 0.554f, -2.73f), // the chin battery under the glacis
+        ChestMountRight = new Vector3(0.615f, 0.554f, -2.73f),
+        // Section spheres as a core inside the shell and limbs; boxes fitted to the model's blocks carry the shape
+        // (measured from assets/mechs/barbican.glb, at reference size).
+        TorsoHitOffset = new Vector3(0f, 1.9f, -0.1f),
+        TorsoHitRadius = 2.0f,
+        ArmHitOffset = new Vector3(0f, 0f, -0.8f),
+        ArmHitRadius = 0.7f,
+        LegsHitRadius = 1.5f,
+        CockpitHitOffset = new Vector3(0f, 0f, -0.2f),
         CockpitHitRadius = 0.09f,
-        ShoulderCover = new[]
+        ShoulderCover = System.Array.Empty<ShoulderPlate>(), // the shell is the torso: nothing rides the arms
+        BodyBoxes = new[]
         {
-            new ShoulderPlate { Center = new Vector3(-0.3f, 0.45f, 0f), Size = new Vector3(1.6f, 1.1f, 2.1f) }, // pauldron
+            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.Torso, Center = new Vector3(0f, 1.95f, -0.16f), Size = new Vector3(2.74f, 3.3f, 4.9f) },
+            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoLeft, Center = new Vector3(-2.4f, 1.65f, -0.11f), Size = new Vector3(2.3f, 2.7f, 4.2f) },
+            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoRight, Center = new Vector3(2.4f, 1.65f, -0.11f), Size = new Vector3(2.3f, 2.7f, 4.2f) },
+            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoRight, Center = new Vector3(2.31f, 2.96f, 0.31f), Size = new Vector3(1.31f, 1.0f, 2.31f) }, // the cannon's cradle
+            new BodyBox { Joint = BodyJoint.Shoulder, Center = new Vector3(-0.03f, -0.08f, 0f), Size = new Vector3(1.2f, 1.4f, 1.2f) },
+            new BodyBox { Joint = BodyJoint.Elbow, Center = new Vector3(0f, 0f, -0.71f), Size = new Vector3(1.6f, 1.6f, 2.58f) },
+            new BodyBox { Joint = BodyJoint.Hip, Center = new Vector3(0f, -1.13f, -0.08f), Size = new Vector3(1.97f, 0.97f, 0.85f) },
+            new BodyBox { Joint = BodyJoint.Knee, Center = new Vector3(0f, -0.53f, -0.19f), Size = new Vector3(1.6f, 2.43f, 1.57f) },
+            new BodyBox { Joint = BodyJoint.Ankle, Center = new Vector3(0f, -0.43f, -0.47f), Size = new Vector3(1.58f, 0.86f, 3.67f) },
         },
-        CollapseDrop = 2.4f,
+        CollapseDrop = 2.0f,
     };
+
 
     /// <summary>
     /// Hip height from the stance extension, stride limit from the leg's horizontal reach (70 % of it at 95 %
@@ -840,6 +861,16 @@ public sealed class MechChassis
     /// keeps its place in the loadout (its fire bit).
     /// </summary>
     public void Place(int index, Hardpoint at, Vector3 position) => Loadout[index] = Loadout[index] with { At = at, Position = position * Scale };
+
+    /// <summary>
+    /// <see cref="Place"/> for the <paramref name="k"/>-th weapon now on a hardpoint (0 = the first), whatever its
+    /// index: a design's layout must hold for every class's loadout. Does nothing if there is no such weapon.
+    /// </summary>
+    public void Move(Hardpoint from, int k, Hardpoint to, Vector3 position)
+    {
+        for (int i = 0; i < Loadout.Length; i++)
+            if (Loadout[i].At == from && Loadout[i].Position == null && k-- == 0) { Place(i, to, position); return; }
+    }
 
     /// <summary>The weapon on the right arm (the first one), if any.</summary>
     public WeaponSpec? RightArmWeapon => Array.Find(Loadout, m => m.At == Hardpoint.RightArm).Weapon;
