@@ -140,7 +140,7 @@ public sealed record WeaponSpec
     /// <summary>The filler beam: short reach, a short burn, little heat. Lights' extra gun, bigger mechs' secondaries.</summary>
     public static readonly WeaponSpec SmallLaser = new()
     {
-        Name = "Small laser", Kind = WeaponKind.Beam, Damage = 7f, Heat = 0.07f, Cooldown = 1.5f, BurnTime = 0.6f,
+        Name = "Small laser", Kind = WeaponKind.Beam, Damage = 9f, Heat = 0.07f, Cooldown = 1.5f, BurnTime = 0.6f,
         Range = 220f, OptimalRange = 130f,
         Length = 1f, Caliber = 0.6f, Barrels = 1,
         ArmKick = 0.2f, TorsoYawKick = 0.03f, Trauma = 0.02f,
@@ -149,7 +149,7 @@ public sealed record WeaponSpec
     /// <summary>Light beam: a quick burst of three pulses, the damage up front instead of held on target.</summary>
     public static readonly WeaponSpec PulseLaser = new()
     {
-        Name = "Pulse laser", Kind = WeaponKind.Beam, Damage = 9f, Heat = 0.09f, Cooldown = 0.9f,
+        Name = "Pulse laser", Kind = WeaponKind.Beam, Damage = 11.5f, Heat = 0.09f, Cooldown = 0.9f,
         Pulses = 3, PulseInterval = 0.09f,
         Range = 280f, OptimalRange = 180f, BeamVisualTime = 0.06f,
         Length = 1.1f, Caliber = 0.6f, Barrels = 1,
@@ -208,7 +208,7 @@ public sealed record WeaponSpec
     public static readonly WeaponSpec MachineGun = new()
     {
         ImpactPerDamage = 0.3f,
-        Name = "Machine gun", Kind = WeaponKind.Projectile, Damage = 1.5f, Heat = 0.004f, Cooldown = 0.08f, Rounds = 750,
+        Name = "Machine gun", Kind = WeaponKind.Projectile, Damage = 1.9f, Heat = 0.004f, Cooldown = 0.08f, Rounds = 750,
         Range = 260f, OptimalRange = 160f, MuzzleVelocity = 900f, Gravity = 3f, MaxLifetime = 0.6f,
         VsArmor = 0.15f, VsStructure = 1.6f,
         Length = 1.6f, Caliber = 0.08f, Barrels = 2,
@@ -235,7 +235,7 @@ public sealed record WeaponSpec
     public static readonly WeaponSpec IncendiaryCannon = new()
     {
         ImpactPerDamage = 0.5f,
-        Name = "Incendiary cannon", Kind = WeaponKind.Projectile, Damage = 2.6f, Heat = 0.03f, Cooldown = 0.25f, Rounds = 240,
+        Name = "Incendiary cannon", Kind = WeaponKind.Projectile, Damage = 3.3f, Heat = 0.03f, Cooldown = 0.25f, Rounds = 240,
         Range = 460f, OptimalRange = 260f, MuzzleVelocity = 520f, Gravity = 4f, MaxLifetime = 1.5f, HeatToTarget = 0.06f,
         Length = 2.6f, Caliber = 0.12f, Barrels = 2,
         ArmKick = 0.8f, ElbowKick = 1f, TorsoYawKick = 0.06f, TorsoPitchKick = 0.05f, Trauma = 0.05f,
@@ -259,7 +259,7 @@ public sealed record WeaponSpec
     /// <summary>Short-range unguided rocket salvo: six rounds in a wide cone, a shotgun up close.</summary>
     public static readonly WeaponSpec RocketPod = new()
     {
-        Name = "Rocket pod", Kind = WeaponKind.Missile, Damage = 18f, Heat = 0.12f, Cooldown = 3f, Rounds = 15,
+        Name = "Rocket pod", Kind = WeaponKind.Missile, Damage = 23f, Heat = 0.12f, Cooldown = 3f, Rounds = 15,
         Range = 220f, OptimalRange = 130f, Pulses = 6, PulseInterval = 0.05f,
         MissileSpeed = 200f, Spread = 0.035f, MaxLifetime = 2f,
         Length = 1.2f, Caliber = 0.5f, Barrels = 6,

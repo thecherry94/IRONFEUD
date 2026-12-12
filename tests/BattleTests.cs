@@ -141,7 +141,7 @@ public class BattleTests
     [Fact]
     public void LaserBurn_StopsWhenItsArmIsDestroyed()
     {
-        var (shooter, target) = TrackAndFire(MechChassis.Medium(), 4f, (b, i) =>
+        var (shooter, target) = TrackAndFire(ClassMedium(), 4f, (b, i) =>
         {
             if (i == 240 + 60) b.ApplyHit(b.Units[0], MechSection.ArmLeft, 1000f, Vector3.Zero, null);
         });

@@ -560,9 +560,10 @@ public sealed class MechChassis
                 break;
         }
         // 4-6 weapons a mech (the loadouts below) cut the mean lance battle from 91 to 74 s: armour up 20 % to match.
-        c.TorsoHp *= LoadoutArmour * FittedArmour;
-        c.ArmHp *= LoadoutArmour * FittedArmour;
-        c.LegsHp *= LoadoutArmour * FittedArmour;
+        float fitted = FittedArmour(cls);
+        c.TorsoHp *= LoadoutArmour * fitted;
+        c.ArmHp *= LoadoutArmour * fitted;
+        c.LegsHp *= LoadoutArmour * fitted;
         c.Signature = cls switch { ChassisClass.Light => 0.6f, ChassisClass.Medium => 0.8f, ChassisClass.Assault => 1.15f, _ => 1f };
         c.StabilityMax = cls switch { ChassisClass.Light => 40f, ChassisClass.Medium => 70f, ChassisClass.Heavy => 100f, _ => 135f };
         // Torso twist range narrows with weight (the genre's numbers: assaults +-62-90 deg, lights far wider), so a light
@@ -946,12 +947,14 @@ public sealed class MechChassis
     private const float LoadoutArmour = 1.2f;
 
     /// <summary>
-    /// Armour on every class since the hit volumes are generated from the models (<see cref="HitData"/>) and cover
-    /// about 90 % of a mech's silhouette instead of 55 %: shots that used to pass through a visible leg or shoulder now
-    /// land (a light's hit rate against an assault rose from about 50 % to 78 %, and it killed the assault alone, from
-    /// the front, in 46 s). Time to kill is kept near the old.
+    /// Armour since the hit volumes are generated from the models (<see cref="HitData"/>) and cover about 90 % of a
+    /// mech's silhouette instead of 55 %: shots that used to pass through a visible leg or shoulder now land (a light's
+    /// hit rate against an assault rose from about 50 % to 78 %, and it killed the assault alone, from the front, in
+    /// 46 s). The factor is what each class's damage taken rose by in lance games, so time to kill stays near the old:
+    /// lights and mediums take about 50 % more, heavies about 30 % more and assaults hardly more (they were already big
+    /// enough to be hit). One factor of 1.5 for all had made bigger simply better again (kills 0.27 / 0.58 / 0.90 / 0.95).
     /// </summary>
-    public const float FittedArmour = 1.5f;
+    public static float FittedArmour(ChassisClass cls) => cls switch { ChassisClass.Light or ChassisClass.Medium => 1.5f, ChassisClass.Heavy => 1.3f, _ => 1.15f };
 
     private void ApplyModelArmour(MechModel model)
     {
