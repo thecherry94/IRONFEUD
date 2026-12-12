@@ -115,6 +115,11 @@ public sealed partial class AiPilot
 
     /// <summary>Leg heading chosen by the steering probes.</summary>
     public float DesiredHeading { get; private set; }
+    /// <summary>Which way round this pilot is circling (+1 / -1): drawn by the debug overlay, counted by the diagnostics.</summary>
+    public int Orbit => _orbit;
+
+    /// <summary>A light keeping its distance from a target that is watching it (drawn by the overlay).</summary>
+    public bool Harassing { get; private set; }
 
     /// <summary>Where the torso is pointed: lead point plus shell drop plus pilot error.</summary>
     public Vector3 AimPoint { get; private set; }
@@ -361,11 +366,13 @@ public sealed partial class AiPilot
             CoverIndex = -1;
         }
 
-        if (_now > _orbitUntil)
+        // Skirmishers don't reverse on a timer: coming about costs a light its speed (measured: 19 reversals a minute,
+        // below half speed 49 % of a fight, 74 % of its damage taken there). Their circle turns only when the way
+        // round pays for it (PlanDestination).
+        if (_now > _orbitUntil && Role != AiRole.Skirmisher)
         {
             _orbit = -_orbit;
-            // Skirmishers reverse their circle a little more often: a jink the enemy's lead estimate can't follow.
-            _orbitUntil = _now + (Role == AiRole.Skirmisher ? 5f + _rng.NextFloat() * 3f : 6f + _rng.NextFloat() * 6f);
+            _orbitUntil = _now + 6f + _rng.NextFloat() * 6f;
         }
 
         // Mediums don't camp: after 8-12 s on one spot they relocate (as they do when hit).
@@ -576,7 +583,7 @@ public sealed partial class AiPilot
             // an assault pressed a 1 % enemy out of sight 288 m off while a light took it apart from 139 m.
             float opportunity = k.Visible && (reach <= 0f || d <= reach) ? 1f : 0.3f;
             float s = (k.Visible ? 0.6f : 0f) - d / 500f + (focus == e ? 0.5f * opportunity : 0f)
-                      + (1f - KnownHealth(b, me, e)) * 0.4f * opportunity - age * 0.03f + (e == Target ? 0.15f : 0f)
+                      + (1f - KnownHealth(b, me, e)) * 0.4f * opportunity - age * 0.03f + (e == Target ? (Role == AiRole.Skirmisher ? 0.3f : 0.15f) : 0f)
                       + 1.2f * danger
                       // Whatever is at my back, or just shot me there, comes first.
                       + (d < 200f ? 0.6f * HitFacing.RearWeight(me.Sim.TorsoFacing, me.Position - k.Position) : 0f)
@@ -588,7 +595,7 @@ public sealed partial class AiPilot
                       + (d < 150f ? 0.8f * (1f - d / 150f) : 0f)
                       // Something out of reach of every gun we have can wait (and we can take cover from it).
                       - (reach > 0f && d > reach ? 0.6f : 0f)
-                      + SkirmisherPreference(e, d, pursued)
+                      + SkirmisherPreference(b, me, e, k, d, pursued)
                       // A target our designator has marked is the lance's call: easier to lock, see and hit.
                       + (b.Marked(me.Team, e) ? 0.3f : 0f)
                       // Kill the jammer: an enemy ECM blinding us, or shielding what we're after, goes up the list.
@@ -791,13 +798,28 @@ public sealed partial class AiPilot
     /// is within 160 m of them: then that pursuer is the problem to deal with first. (At 110 m, plus a flat bonus for
     /// big targets, a light kept chasing an assault across the map with an enemy light harassing it from 150 m.)
     /// </summary>
-    private float SkirmisherPreference(BattleUnit e, float d, bool pursued)
+    /// A light's guns only count against a back: among those, it goes for the enemy whose back it can get at (how far
+    /// round it already is) and that is looking at someone else, not the one whose torso is trained on it.
+    private float SkirmisherPreference(BattleSim b, BattleUnit me, BattleUnit e, Contact k, float d, bool pursued)
     {
         if (Role != AiRole.Skirmisher) return 0f;
         bool big = e.Chassis.Class is ChassisClass.Heavy or ChassisClass.Assault;
         if (pursued) return !big && d < 160f ? 0.8f : 0f;
-        return big ? 0.5f : 0f;
+        if (!Doctrine.HasFlag(LightDoctrine.Targeting)) return big ? 0.5f : 0f;
+        float toRear = MathUtil.WrapAngle(k.RearBearing - MathUtil.Heading(me.Position - k.Position));
+        // ...and one the lance is already on: that one has somebody else to look at.
+        bool engaged = false;
+        foreach (var a in b.Units)
+            if (a.Team == me.Team && a != me && !a.IsOut && MathUtil.PlanarDistance(a.Position, k.Position) < 260f) { engaged = true; break; }
+        return (big ? 0.35f : 0f) + 0.25f * (1f + MathF.Cos(toRear)) - (Attends(k, me) ? 0.3f : 0f) + (engaged ? 0.5f : 0f);
     }
+
+    /// <summary>Its torso is trained on me (within 0.45 rad, as last seen): what a pilot sees of an enemy's attention.</summary>
+    private static bool Attends(Contact k, BattleUnit me) =>
+        k.Visible && MathF.Abs(MathUtil.WrapAngle(MathUtil.Heading(me.Position - k.Position) - k.Facing)) < 0.45f;
+
+    /// <summary>How far out a light keeps from a target that is watching it, metres: outside most guns' best range, crossing at speed.</summary>
+    public const float Standoff = 200f;
 
     private bool Pursued(BattleUnit me)
     {
@@ -830,7 +852,8 @@ public sealed partial class AiPilot
         if (UnderUmbrella(b, me) is { } shelter) return shelter;
         if (_ward is { IsOut: false } ward && Threat is { IsOut: false } && Action is AiAction.Engage or AiAction.Search or AiAction.Flank)
             return EscortDestination(b.Map, me, ward);
-        Spotting = false;
+        Spotting = Harassing = false;
+        Plan = LightPlan.None;
         if (Action is AiAction.Engage or AiAction.Flank or AiAction.Search && k != null && SpotPost(b, me, k) is { } post)
         {
             Spotting = true;
@@ -840,41 +863,10 @@ public sealed partial class AiPilot
         float range = Range;
         switch (Action)
         {
-            case AiAction.Engage or AiAction.Flank when k != null && Role == AiRole.Skirmisher:
-            {
-                // Never park, and work round to the target's back (thin rear armour): head up to 0.9 rad further round
-                // the short way toward its rear, re-picked every think. Once behind it, keep circling. Close in on a
-                // spiral (15 m per pick, mostly sideways) rather than charging through its front arc: a radial run
-                // is the one thing a slow heavy gun can hit.
-                float here = MathUtil.Heading(me.Position - k.Position);
-                float toRear = MathUtil.WrapAngle(k.RearBearing - here);
-                // Head-on to a slow heavy or assault with a full tank: run straight at it and vault it.
-                if (WantsVault(b, me, k, toRear))
-                {
-                    Vector3 through = k.Position - me.Position;
-                    through.Y = 0f;
-                    return map.ClampDestination(k.Position + Vector3.Normalize(through) * 50f);
-                }
-                // Nearly dead ahead of it the short way flips sides with every wobble: keep the current circle then.
-                if (MathF.Abs(toRear) > 2.4f) toRear = _orbit * MathF.Abs(toRear);
-                else if (MathF.Abs(toRear) > 0.5f) _orbit = MathF.Sign(toRear) > 0 ? 1 : -1;
-                float step = MathF.Abs(toRear) > 0.5f ? MathUtil.Clamp(toRear, -0.9f, 0.9f) : _orbit * 0.6f;
-                float r = FlankRadius(me, toRear, range * 0.9f), d = MathUtil.PlanarDistance(me.Position, k.Position);
-                // A flamethrower light is a brawler: it circles heavies and assaults at flame range (their legs can't
-                // follow it there) and closes on anything else once the scan shows it running hot, to burn it into a
-                // shutdown. (Closing only on a known-hot target, it never got near enough to light anything.)
-                float close = 15f;
-                if (HasWeapon(me, w => w.Flame)
-                    && (Target!.Chassis.Class is ChassisClass.Heavy or ChassisClass.Assault || b.Scan(me.Team, Target) is { Heat: > 0.45f }))
-                {
-                    r = MathF.Min(r, 55f);
-                    close = 40f; // a brawler goes in fast (at 15 m a pick the target was gone before it arrived)
-                    // ...and mostly straight in while far out: a 0.9 rad step round a 300 m circle is ~230 m sideways,
-                    // so the "spiral" was an orbit (median 170 m from the target, in flame range 12 % of the time).
-                    if (d > 1.5f * r) step = MathUtil.Clamp(step, -0.3f, 0.3f);
-                }
-                return map.ClampDestination(k.Position + MathUtil.Forward(here + step) * MathF.Max(r, d - close));
-            }
+            // A light never parks while an enemy is known: fighting, cooling off or pulling back, it stays on the move.
+            case AiAction.Engage or AiAction.Flank or AiAction.Cool or AiAction.Retreat when k != null && Role == AiRole.Skirmisher
+                && (Action is AiAction.Engage or AiAction.Flank || Doctrine.HasFlag(LightDoctrine.NoParking)):
+                return SkirmishDestination(b, me, k);
             case AiAction.Engage when k != null:
             {
                 // Orbit point at preferred range, ±0.35 rad around the target.
@@ -925,6 +917,140 @@ public sealed partial class AiPilot
                 return roam;
             }
         }
+    }
+
+    /// <summary>The parts of the light's plan, switchable to measure what each is worth (lance against lance).</summary>
+    [Flags]
+    public enum LightDoctrine { None = 0, Loiter = 1, BreakOff = 2, Standoff = 4, Targeting = 8, NoParking = 16, All = 31 }
+
+    public LightDoctrine Doctrine = LightDoctrine.All;
+
+    /// <summary>What a light is doing about its target this think (drawn by the overlay, counted by the diagnostics).</summary>
+    public enum LightPlan { None, Loiter, Harass, Strike, BreakOff }
+
+    public LightPlan Plan { get; private set; }
+    private float _breakUntil;
+
+    /// <summary>Out here a light waits for its lance, metres from the target.</summary>
+    public const float LoiterRange = 270f;
+
+    /// <summary>
+    /// The light's plan. Its guns count against backs and its armour is its speed, so it does four things:
+    /// <list type="bullet">
+    /// <item><b>Loiter</b>: nobody of its lance is on the target yet. It waits out on the flank (toward its own lance's
+    /// side, 270 m out), running a small circle, instead of arriving first and alone in front of every gun.</item>
+    /// <item><b>Harass</b>: the target has its torso on it. It keeps its distance, crossing at speed: that gun is off the lance.</item>
+    /// <item><b>Strike</b>: on the target's flank or behind it, or the target is looking elsewhere: round to the back and in.</item>
+    /// <item><b>Break off</b>: two or more enemies have turned on it nearby (or it is pulling back hurt): out, toward
+    /// its lance and away from them, for a few seconds; their backs are then the lance's.</item>
+    /// </list>
+    /// Cooling off and retreating use the same plan from further out; a light does not stand in cover with an enemy near.
+    /// </summary>
+    private Vector3 SkirmishDestination(BattleSim b, BattleUnit me, Contact k)
+    {
+        var map = b.Map;
+        float range = Range;
+        bool holding = Action is AiAction.Cool or AiAction.Retreat;
+        float here = MathUtil.Heading(me.Position - k.Position);
+        float toRear = MathUtil.WrapAngle(k.RearBearing - here);
+        float d = MathUtil.PlanarDistance(me.Position, k.Position);
+
+        int watchers = 0, mates = 0;
+        Vector3 from = Vector3.Zero, lance = Vector3.Zero;
+        bool supported = false;
+        foreach (var (e, c) in Contacts)
+            if (!e.IsOut && Attends(c, me) && MathUtil.PlanarDistance(c.Position, me.Position) < 280f) { watchers++; from += c.Position; }
+        foreach (var a in b.Units)
+        {
+            if (a.Team != me.Team || a == me || a.IsOut) continue;
+            lance += a.Position;
+            mates++;
+            if (MathUtil.PlanarDistance(a.Position, k.Position) < 260f) supported = true;
+        }
+
+        if (mates > 0 && Doctrine.HasFlag(LightDoctrine.BreakOff) && (watchers >= 2 || Action == AiAction.Retreat && watchers >= 1))
+        {
+            if (_now >= _breakUntil) Note($"breaking off: {watchers} on me");
+            _breakUntil = _now + 3f;
+        }
+        if (mates > 0 && _now < _breakUntil)
+        {
+            Plan = LightPlan.BreakOff;
+            Vector3 away = watchers > 0 ? me.Position - from / watchers : me.Position - k.Position, home = lance / mates - me.Position;
+            away.Y = home.Y = 0f;
+            Vector3 dir = SafeNormal(away) + SafeNormal(home);
+            if (dir.LengthSquared() < 0.09f) dir = SafeNormal(away);
+            return map.ClampDestination(me.Position + SafeNormal(dir) * 90f);
+        }
+
+        // Head-on to a slow heavy or assault with a full tank: run straight at it and vault it.
+        if (!holding && WantsVault(b, me, k, toRear))
+        {
+            Plan = LightPlan.Strike;
+            Vector3 through = k.Position - me.Position;
+            through.Y = 0f;
+            return map.ClampDestination(k.Position + Vector3.Normalize(through) * 50f);
+        }
+
+        if (mates > 0 && !supported && Doctrine.HasFlag(LightDoctrine.Loiter))
+        {
+            Plan = LightPlan.Loiter;
+            float toLance = MathUtil.Heading(lance / mates - k.Position), off = MathUtil.WrapAngle(here - toLance);
+            int side = MathF.Abs(off) > 0.15f ? MathF.Sign(off) : _orbit;
+            Vector3 post = map.ClampDestination(k.Position + MathUtil.Forward(toLance + side * 1.1f) * LoiterRange);
+            if (MathUtil.PlanarDistance(me.Position, post) > 70f) return post;
+            return map.ClampDestination(post + MathUtil.Forward(MathUtil.Heading(me.Position - post) + _orbit * 0.9f) * 40f);
+        }
+
+        _orbit = CircleSide(me, k, here, toRear, d);
+        float step = MathF.Abs(toRear) > 0.5f ? _orbit * MathF.Min(0.9f, MathF.Abs(toRear) * (MathF.Sign(toRear) == _orbit ? 1f : 2f)) : _orbit * 0.6f;
+        float r = FlankRadius(me, toRear, range * 0.9f);
+        // In front of a target that has its torso on it, a light has nothing to gain in gun range. (Measured before:
+        // behind its target 6 % of a fight, the target aiming back at it 54 %.) Already inside the target's turning
+        // circle, it stays in.
+        bool faced = Doctrine.HasFlag(LightDoctrine.Standoff) && Attends(k, me) && MathF.Abs(toRear) > 1.3f && d > 90f;
+        Harassing = faced || holding;
+        Plan = Harassing ? LightPlan.Harass : LightPlan.Strike;
+        if (faced) r = MathF.Max(r, Standoff);
+        if (holding) r = MathF.Max(r, Standoff + 40f);
+        // A flamethrower light is a brawler: it circles heavies and assaults at flame range (their legs can't
+        // follow it there) and closes on anything else once the scan shows it running hot, to burn it into a
+        // shutdown. (Closing only on a known-hot target, it never got near enough to light anything.)
+        float close = 15f;
+        if (HasWeapon(me, w => w.Flame) && !Harassing
+            && (Target!.Chassis.Class is ChassisClass.Heavy or ChassisClass.Assault || b.Scan(me.Team, Target) is { Heat: > 0.45f }))
+        {
+            r = MathF.Min(r, 55f);
+            close = 40f; // a brawler goes in fast (at 15 m a pick the target was gone before it arrived)
+            // ...and mostly straight in while far out: a 0.9 rad step round a 300 m circle is ~230 m sideways,
+            // so the "spiral" was an orbit (median 170 m from the target, in flame range 12 % of the time).
+            if (d > 1.5f * r) step = MathUtil.Clamp(step, -0.3f, 0.3f);
+        }
+        return map.ClampDestination(k.Position + MathUtil.Forward(here + step) * MathF.Max(r, d - close));
+    }
+
+    private static Vector3 SafeNormal(Vector3 v) => v.LengthSquared() > 1e-6f ? Vector3.Normalize(v) : Vector3.Zero;
+
+    /// <summary>What a light gives up by coming about at speed: the turn itself plus getting back up to speed, seconds.</summary>
+    private const float ComeAboutCost = 3.5f;
+
+    /// <summary>
+    /// Which way round its target a skirmisher runs (+1 / -1). Speed is a light's armour, so a circle already being
+    /// run is kept unless turning about gets it to the target's back sooner by a clear margin: the way round at its
+    /// own speed, against the reversal plus the short way. Not yet circling (running in, or slow), it takes the
+    /// short way, keeping its side while the back is nearly straight across (there the short way flips with every wobble).
+    /// </summary>
+    private int CircleSide(BattleUnit me, Contact k, float here, float toRear, float d)
+    {
+        var body = me.Sim.Locomotion.Body;
+        float a = MathF.Abs(toRear);
+        int want = a <= 0.5f || a > 2.4f ? _orbit : toRear > 0f ? 1 : -1;
+        if (want == _orbit) return _orbit;
+        float swept = MathUtil.WrapAngle(MathUtil.Heading(me.Position + MathUtil.Forward(body.Psi) * 10f - k.Position) - here);
+        bool circling = body.V > 0.4f * me.Chassis.VMax && MathF.Abs(swept) * d > 5f && MathF.Sign(swept) == _orbit;
+        if (!circling) return want;
+        float perRad = d / MathF.Max(8f, body.V);
+        return (MathUtil.Tau - a) * perRad > ComeAboutCost + a * perRad + 2f ? want : _orbit;
     }
 
     /// <summary>
@@ -1117,7 +1243,7 @@ public sealed partial class AiPilot
         // Legs: follow the planned heading; back up when the goal is behind during a fight (skirmishers wheel round
         // at speed instead: their circle reverses every few seconds).
         float dist = MathUtil.PlanarDistance(me.Position, Destination);
-        bool circling = Role == AiRole.Skirmisher && Action is AiAction.Engage or AiAction.Flank && Target != null && !VaultArmed && !Spotting;
+        bool circling = Role == AiRole.Skirmisher && Plan != LightPlan.None && Target != null && !VaultArmed && !Spotting;
         // Skirmishers weave around their course while fighting, less while hugging a target (the weave costs the
         // angular rate they need to stay ahead of its turn).
         float hug = Target != null ? MathUtil.Smoothstep(40f, 120f, MathUtil.PlanarDistance(me.Position, Target.Position)) : 1f;
@@ -1138,7 +1264,10 @@ public sealed partial class AiPilot
             float brake = circling ? 1f : MathF.Sqrt(2f * c.Decel * MathF.Max(0f, dist - 4f)) / c.VMax;
             input.Turn = MathUtil.Clamp(err * 2.2f, -1f, 1f);
             // Skirmishers carve their turns at speed; everyone else slows to turn.
-            float turnThrottle = Role == AiRole.Skirmisher ? MathF.Max(0.5f, MathF.Cos(err)) : MathF.Max(0.1f, MathF.Cos(err));
+            // Flat out even through a reversal when the way ahead is open: the wider turn costs less than the speed
+            // (a U-turn takes 2.5 s at full speed, 2 s at half plus 2 s to get back up to it).
+            float carve = Role == AiRole.Skirmisher ? (b.WalkClear(me, body.Psi, MathF.Max(16f, 0.8f * MathF.Abs(body.V))) ? 0.9f : 0.5f) : 0.1f;
+            float turnThrottle = MathF.Max(carve, MathF.Cos(err));
             input.Throttle = MathUtil.Clamp(brake, MathF.Min(0.3f, 1.3f / c.VMax), 1f) * turnThrottle;
         }
 

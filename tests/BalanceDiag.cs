@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using IronFeud.Logic.AI;
+using IronFeud.Logic.Battle;
+using IronFeud.Logic.Mech;
+using IronFeud.Logic.Mech.Damage;
+using Xunit;
+using Xunit.Abstractions;
+namespace IronFeud.Tests;
+public class BalanceDiag
+{
+    private readonly ITestOutputHelper _o;
+    public BalanceDiag(ITestOutputHelper o) => _o = o;
+    [Fact]
+    public void Print()
+    {
+        if (Environment.GetEnvironmentVariable("IRONFEUD_DIAG") != "1") return;
+        var taken = new Dictionary<(MechModel, MechSection), float>();
+        var lost = new Dictionary<(MechModel, MechSection), int>();
+        var games = new Dictionary<MechModel, int>(); var dead = new Dictionary<MechModel, int>(); var legless = new Dictionary<MechModel, int>();
+        var kills = new Dictionary<MechModel, float>(); var dealt = new Dictionary<MechModel, float>(); var crippledT = new Dictionary<MechModel, float>(); var aliveT = new Dictionary<MechModel, float>();
+        var personas = new[] { Personality.Balanced, Personality.Balanced, Personality.Balanced, Personality.Sniper };
+        for (uint seed = 1; seed <= 20; seed++)
+        foreach (string map in new[] { "nml", "arena" })
+        {
+            var b = new BattleSim(map == "nml" ? ArenaMap.NoMansLand(seed) : ArenaMap.Arena(seed), seed * 13);
+            var units = new List<(BattleUnit U, MechModel M)>();
+            for (int team = 0; team < 2; team++)
+            {
+                float sign = team == 0 ? 1f : -1f;
+                for (int i = 0; i < 4; i++)
+                {
+                    var model = (ChassisClass)i switch { ChassisClass.Light => seed % 2 == 1 ? MechModel.Sicklefoot : MechModel.Bodkin, ChassisClass.Medium => seed % 2 == 1 ? MechModel.Bascinet : MechModel.Brigandine, ChassisClass.Heavy => seed % 4 < 2 ? MechModel.Harrow : MechModel.Pavise, _ => MechModel.Barbican };
+                    var u = b.AddUnit($"{team}-{i}", team, MechChassis.Create((ChassisClass)i, model), new Vector3((-45f + 30f * i) * sign, 0, sign * ArenaMap.ArenaSpawnZ), team == 0 ? 0f : MathF.PI, personas[i]);
+                    units.Add((u, model));
+                }
+            }
+            var byUnit = units.ToDictionary(x => x.U, x => x.M);
+            b.Damaged += (t, r, _, a) =>
+            {
+                var k = (byUnit[t], r.Applied); taken[k] = taken.GetValueOrDefault(k) + r.Amount;
+                if (r.SectionDestroyed) lost[k] = lost.GetValueOrDefault(k) + 1;
+                if (a != null && r.StatusAfter != MechStatus.Operational && r.SectionDestroyed) kills[byUnit[a]] = kills.GetValueOrDefault(byUnit[a]) + 1;
+            };
+            for (int i = 0; i < 300 * 120 && !b.Over; i++)
+            {
+                b.Step(1f / 120f);
+                if (i % 12 == 0) foreach (var (u, m) in units) if (!u.IsOut)
+                {
+                    aliveT[m] = aliveT.GetValueOrDefault(m) + 0.1f;
+                    if (u.Sim.Damage.IsDestroyed(MechSection.LegLeft) || u.Sim.Damage.IsDestroyed(MechSection.LegRight)) crippledT[m] = crippledT.GetValueOrDefault(m) + 0.1f;
+                }
+            }
+            foreach (var (u, m) in units)
+            {
+                games[m] = games.GetValueOrDefault(m) + 1; if (u.IsOut) dead[m] = dead.GetValueOrDefault(m) + 1;
+                if (u.Sim.Damage.Legless) legless[m] = legless.GetValueOrDefault(m) + 1;
+                dealt[m] = dealt.GetValueOrDefault(m) + u.Stats.DamageDealt;
+            }
+        }
+        foreach (var m in Enum.GetValues<MechModel>())
+        {
+            if (!games.ContainsKey(m)) continue;
+            float g = games[m], tot = Enum.GetValues<MechSection>().Sum(s => taken.GetValueOrDefault((m, s)));
+            string Share(params MechSection[] ss) => $"{100f * ss.Sum(s => taken.GetValueOrDefault((m, s))) / MathF.Max(1, tot):0}%";
+            int Lost(params MechSection[] ss) => ss.Sum(s => lost.GetValueOrDefault((m, s)));
+            _o.WriteLine($"{m,-10} games {g,3} kills {kills.GetValueOrDefault(m) / g:0.00} dealt {dealt[m] / g,4:0} taken {tot / g,4:0} dead {100f * dead.GetValueOrDefault(m) / g,3:0}% legless {100f * legless.GetValueOrDefault(m) / g,3:0}% crippled {100f * crippledT.GetValueOrDefault(m) / MathF.Max(1, aliveT.GetValueOrDefault(m)),3:0}% of its time | taken: torso {Share(MechSection.Torso, MechSection.TorsoLeft, MechSection.TorsoRight)} arms {Share(MechSection.ArmLeft, MechSection.ArmRight)} legs {Share(MechSection.LegLeft, MechSection.LegRight)} | lost/game: legs {Lost(MechSection.LegLeft, MechSection.LegRight) / g:0.00} arms {Lost(MechSection.ArmLeft, MechSection.ArmRight) / g:0.00} side torsos {Lost(MechSection.TorsoLeft, MechSection.TorsoRight) / g:0.00} cockpit {Lost(MechSection.Cockpit) / g:0.00}");
+        }
+    }
+
+    /// <summary>How lights move while fighting: time at speed, how often they come about and why, where their damage lands.</summary>
+    [Fact]
+    public void Lights()
+    {
+        if (Environment.GetEnvironmentVariable("IRONFEUD_DIAG") != "1") return;
+        float t = 0, slow = 0, mid = 0, fast = 0, about = 0, dealt = 0, rear = 0, takenSlow = 0, takenFast = 0, taken = 0, evadeT = 0;
+        int turns = 0, games = 0, dead = 0; var why = new Dictionary<string, int>(); var acts = new Dictionary<AiAction, float>();
+        var dists = new List<float>();
+        var pos = new Dictionary<string, float>();
+        var slowWhy = new Dictionary<(string, string), float>(); var mapT = new Dictionary<string, float>();
+        var personas = new[] { Personality.Balanced, Personality.Balanced, Personality.Balanced, Personality.Sniper };
+        for (uint seed = 1; seed <= 20; seed++)
+        foreach (string map in new[] { "nml", "arena" })
+        {
+            var b = new BattleSim(map == "nml" ? ArenaMap.NoMansLand(seed) : ArenaMap.Arena(seed), seed * 13);
+            var lights = new List<BattleUnit>();
+            for (int team = 0; team < 2; team++)
+            {
+                float sign = team == 0 ? 1f : -1f;
+                for (int i = 0; i < 4; i++)
+                {
+                    var model = (ChassisClass)i switch { ChassisClass.Light => seed % 2 == 1 ? MechModel.Sicklefoot : MechModel.Bodkin, ChassisClass.Medium => seed % 2 == 1 ? MechModel.Bascinet : MechModel.Brigandine, ChassisClass.Heavy => seed % 4 < 2 ? MechModel.Harrow : MechModel.Pavise, _ => MechModel.Barbican };
+                    var u = b.AddUnit($"{team}-{i}", team, MechChassis.Create((ChassisClass)i, model), new Vector3((-45f + 30f * i) * sign, 0, sign * ArenaMap.ArenaSpawnZ), team == 0 ? 0f : MathF.PI, personas[i]);
+                    if (i == 0) lights.Add(u);
+                }
+            }
+            b.Damaged += (tg, r, _, a) =>
+            {
+                if (!lights.Contains(tg)) return;
+                float f = MathF.Abs(tg.Sim.Locomotion.Body.V) / tg.Chassis.VMax;
+                taken += r.Amount; if (f < 0.5f) takenSlow += r.Amount; else if (f > 0.8f) takenFast += r.Amount;
+            };
+            var st = lights.ToDictionary(u => u, u => (About: false, Orbit: 0, Target: (BattleUnit?)null, Act: AiAction.Search, Evading: false, Since: 0f));
+            for (int i = 0; i < 300 * 120 && !b.Over; i++)
+            {
+                b.Step(1f / 120f);
+                foreach (var u in lights)
+                {
+                    if (u.IsOut || u.Ai is not { } ai) continue;
+                    var s = st[u]; float now = i / 120f;
+                    bool fighting = ai.Target != null && ai.Action is AiAction.Engage or AiAction.Flank;
+                    acts[ai.Action] = acts.GetValueOrDefault(ai.Action) + 1f / 120f;
+                    // what changed lately
+                    if (ai.Orbit != s.Orbit || ai.Target != s.Target || ai.Action != s.Act || ai.Evading != s.Evading)
+                    {
+                        string cause = ai.Target != s.Target ? "target" : ai.Action != s.Act ? $"action {s.Act}->{ai.Action}" : ai.Evading != s.Evading ? "evade" : "orbit flip";
+                        s = (s.About, ai.Orbit, ai.Target, ai.Action, ai.Evading, now); _last[u] = cause;
+                    }
+                    if (fighting)
+                    {
+                        var body = u.Sim.Locomotion.Body; float f = MathF.Abs(body.V) / u.Chassis.VMax;
+                        t += 1f / 120f; if (f < 0.5f) slow += 1f / 120f; else if (f > 0.8f) fast += 1f / 120f; else mid += 1f / 120f;
+                        if (ai.Evading) evadeT += 1f / 120f;
+                        if (f < 0.5f)
+                        {
+                            var lo = u.Sim.Locomotion;
+                            string c = MathF.Abs(u.Input.Throttle) < 0.6f ? (u.Input.Throttle < 0 ? "pilot: reverse" : MathF.Abs(IronFeud.Logic.Core.MathUtil.WrapAngle(ai.DesiredHeading - body.Psi)) > 0.9f ? "pilot: throttled for a turn" : "pilot: throttled, on course")
+                                : lo.TerrainSpeedFactor < 0.6f ? "terrain cap" : lo.HeatSpeedFactor < 0.8f ? "heat" : lo.SpeedFactor < 0.8f ? "leg damage" : body.Airborne ? "airborne" : u.Sim.Staggered ? "staggered" : u.Sim.Shutdown ? "shutdown" : lo.TerrainSpeedFactor * lo.HeatSpeedFactor * lo.SpeedFactor < 0.75f ? $"caps together (terrain {lo.TerrainSpeedFactor:0.0} heat {lo.HeatSpeedFactor:0.0} legs {lo.SpeedFactor:0.0})" : body.Acc > 4f ? "accelerating" : "other";
+                            slowWhy[(map, c)] = slowWhy.GetValueOrDefault((map, c)) + 1f / 120f;
+                        }
+                        mapT[map] = mapT.GetValueOrDefault(map) + 1f / 120f;
+                        {
+                            var tg = ai.Target!; float dd = IronFeud.Logic.Core.MathUtil.PlanarDistance(u.Position, tg.Position);
+                            float reachW = 0f; foreach (var mo in u.Sim.Weapons.Mounts) if (!mo.Offline) reachW = MathF.Max(reachW, mo.Spec.OptimalRange);
+                            bool inRange = dd <= reachW, behind = HitFacing.Classify(tg.Sim.TorsoFacing, tg.Position - u.Position) == Facing.Rear, hunted = tg.Ai?.Target == u;
+                            string cls = tg.Chassis.Class.ToString();
+                            void Add(string key) => pos[key] = pos.GetValueOrDefault(key) + 1f / 120f;
+                            Add("target " + cls); if (inRange) Add("in optimal range"); if (behind) Add("behind it"); if (behind && inRange) Add("behind and in range"); if (hunted) Add("it targets me"); if (!hunted && behind) Add("behind, not its target"); if (!hunted) Add("not its target");
+                            int hunters = 0; foreach (var e in b.Units) if (e.Team != u.Team && !e.IsOut && e.Ai?.Target == u) hunters++;
+                            Add($"hunted by {Math.Min(hunters, 3)}");
+                        }
+                        float err = MathF.Abs(IronFeud.Logic.Core.MathUtil.WrapAngle(ai.DesiredHeading - body.Psi));
+                        if (err > 1.2f) about += 1f / 120f;
+                        bool ab = err > 1.2f;
+                        if (ab && !s.About) { turns++; string c = now - s.Since < 1.5f ? _last.GetValueOrDefault(u, "?") : "steering"; why[c] = why.GetValueOrDefault(c) + 1; }
+                        s.About = ab;
+                        if (i % 60 == 0) dists.Add(IronFeud.Logic.Core.MathUtil.PlanarDistance(u.Position, ai.Target!.Position));
+                    }
+                    st[u] = s;
+                }
+            }
+            foreach (var u in lights) { games++; if (u.IsOut) dead++; dealt += u.Stats.DamageDealt; rear += u.Stats.RearDamage; }
+        }
+        dists.Sort();
+        _o.WriteLine($"  position: {string.Join(", ", pos.OrderBy(x => x.Key).Select(x => $"{x.Key} {100 * x.Value / t:0}%"))}");
+        foreach (var m in mapT.Keys) _o.WriteLine($"  slow on {m} ({mapT[m] / 40:0} s/game): {string.Join(", ", slowWhy.Where(x => x.Key.Item1 == m).OrderByDescending(x => x.Value).Select(x => $"{x.Key.Item2} {100 * x.Value / mapT[m]:0}%"))}");
+        _o.WriteLine($"lights: {games} games, dead {100f * dead / games:0}%, fighting {t / games:0} s/game; speed <50% {100 * slow / t:0}%  50-80% {100 * mid / t:0}%  >80% {100 * fast / t:0}%; coming about (>1.2 rad off course) {100 * about / t:0}% of the time, {turns / (t / 60f):0.0} times a minute; evading {100 * evadeT / t:0}%");
+        _o.WriteLine($"  why: {string.Join(", ", why.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}"))}");
+        _o.WriteLine($"  time by action: {string.Join(", ", acts.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value / games:0} s"))}");
+        _o.WriteLine($"  dealt {dealt / games:0}/game, {100 * rear / MathF.Max(1, dealt):0}% from behind; taken {taken / games:0}/game: {100 * takenSlow / taken:0}% while below half speed, {100 * takenFast / taken:0}% above 80%");
+        _o.WriteLine($"  distance to target: p10 {dists[dists.Count / 10]:0} median {dists[dists.Count / 2]:0} p90 {dists[dists.Count * 9 / 10]:0} m");
+    }
+    [Fact]
+    public void LightTrace()
+    {
+        if (Environment.GetEnvironmentVariable("IRONFEUD_DIAG") != "1") return;
+        uint seed = uint.Parse(Environment.GetEnvironmentVariable("IRONFEUD_SEED") ?? "1");
+        var personas = new[] { Personality.Balanced, Personality.Balanced, Personality.Balanced, Personality.Sniper };
+        var b = new BattleSim(Environment.GetEnvironmentVariable("IRONFEUD_MAP") == "arena" ? ArenaMap.Arena(seed) : ArenaMap.NoMansLand(seed), seed * 13);
+        BattleUnit light = null!;
+        for (int team = 0; team < 2; team++)
+        {
+            float sign = team == 0 ? 1f : -1f;
+            for (int i = 0; i < 4; i++)
+            {
+                var model = (ChassisClass)i switch { ChassisClass.Light => seed % 2 == 1 ? MechModel.Sicklefoot : MechModel.Bodkin, ChassisClass.Medium => seed % 2 == 1 ? MechModel.Bascinet : MechModel.Brigandine, ChassisClass.Heavy => seed % 4 < 2 ? MechModel.Harrow : MechModel.Pavise, _ => MechModel.Barbican };
+                var u = b.AddUnit($"{team}-{(ChassisClass)i}", team, MechChassis.Create((ChassisClass)i, model), new Vector3((-45f + 30f * i) * sign, 0, sign * ArenaMap.ArenaSpawnZ), team == 0 ? 0f : MathF.PI, personas[i]);
+                if (i == 0 && team == 0) light = u;
+            }
+        }
+        float hit = 0; b.Damaged += (tg, r, _, a) => { if (tg == light) hit += r.Amount; };
+        for (int i = 0; i < 300 * 120 && !b.Over && !light.IsOut; i++)
+        {
+            b.Step(1f / 120f);
+            if (i % 180 != 0) continue;
+            var ai = light.Ai!; var tg = ai.Target; var body = light.Sim.Locomotion.Body;
+            string tgs = "-";
+            if (tg != null)
+            {
+                float here = IronFeud.Logic.Core.MathUtil.Heading(light.Position - tg.Position);
+                float toRear = IronFeud.Logic.Core.MathUtil.WrapAngle(IronFeud.Logic.Core.MathUtil.Heading(-tg.Sim.TorsoFacing) - here);
+                tgs = $"{tg.Name,-10} d {IronFeud.Logic.Core.MathUtil.PlanarDistance(light.Position, tg.Position),3:0} toRear {toRear,5:0.0} {(tg.Ai?.Target == light ? "hunts me" : "busy    ")}";
+            }
+            int hunters = b.Units.Count(e => e.Team != light.Team && !e.IsOut && e.Ai?.Target == light);
+            float mate = b.Units.Where(e => e.Team == light.Team && e != light && !e.IsOut).Select(e => IronFeud.Logic.Core.MathUtil.PlanarDistance(e.Position, light.Position)).DefaultIfEmpty(0).Min();
+            _o.WriteLine($"{i / 120f,5:0.0}s {ai.Action,-7} {ai.Plan,-8}{(ai.Evading ? " ev" : "   ")} v {100 * body.V / light.Chassis.VMax,3:0}% pos ({light.Position.X,4:0},{light.Position.Z,4:0}) orbit {ai.Orbit,2} tgt {tgs} hunters {hunters} mate {mate,3:0} m hp {100 * light.Sim.Damage.Fraction(MechSection.Torso),3:0}% took {hit,3:0}");
+            hit = 0;
+        }
+    }
+    /// <summary>Lance against lance, one side's light with the doctrine under test, the other's without: who wins, what the lights do.</summary>
+    [Fact]
+    public void LightDoctrineDuel()
+    {
+        if (Environment.GetEnvironmentVariable("IRONFEUD_DIAG") != "1") return;
+        var personas = new[] { Personality.Balanced, Personality.Balanced, Personality.Balanced, Personality.Sniper };
+        int seeds = int.Parse(Environment.GetEnvironmentVariable("IRONFEUD_SEEDS") ?? "20");
+        var sets = new (string Name, AiPilot.LightDoctrine D)[] { ("all", AiPilot.LightDoctrine.All), ("loiter", AiPilot.LightDoctrine.Loiter), ("break off", AiPilot.LightDoctrine.BreakOff), ("standoff", AiPilot.LightDoctrine.Standoff), ("targeting", AiPilot.LightDoctrine.Targeting), ("no parking", AiPilot.LightDoctrine.NoParking), ("all but loiter", AiPilot.LightDoctrine.All & ~AiPilot.LightDoctrine.Loiter) };
+        string only = Environment.GetEnvironmentVariable("IRONFEUD_SET") ?? "";
+        foreach (var (name, doctrine) in sets)
+        {
+            if (only != "" && only != name) continue;
+            int wins = 0, losses = 0, n = 0; var stat = new float[2, 5]; // dealt, rear, alive, kills, time alive
+            for (uint seed = 1; seed <= seeds; seed++)
+            foreach (string map in new[] { "nml", "arena" })
+            foreach (int newTeam in new[] { 0, 1 })
+            {
+                var b = new BattleSim(map == "nml" ? ArenaMap.NoMansLand(seed) : ArenaMap.Arena(seed), seed * 13);
+                var lights = new BattleUnit[2];
+                for (int team = 0; team < 2; team++)
+                {
+                    float sign = team == 0 ? 1f : -1f;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var model = (ChassisClass)i switch { ChassisClass.Light => seed % 2 == 1 ? MechModel.Sicklefoot : MechModel.Bodkin, ChassisClass.Medium => seed % 2 == 1 ? MechModel.Bascinet : MechModel.Brigandine, ChassisClass.Heavy => seed % 4 < 2 ? MechModel.Harrow : MechModel.Pavise, _ => MechModel.Barbican };
+                        var u = b.AddUnit($"{team}-{i}", team, MechChassis.Create((ChassisClass)i, model), new Vector3((-45f + 30f * i) * sign, 0, sign * ArenaMap.ArenaSpawnZ), team == 0 ? 0f : MathF.PI, personas[i]);
+                        if (i == 0) { lights[team] = u; u.Ai!.Doctrine = team == newTeam ? doctrine : AiPilot.LightDoctrine.None; }
+                    }
+                }
+                var kills = new float[2];
+                b.Damaged += (t, r, _, a) => { if (a != null && r.SectionDestroyed && r.StatusAfter != MechStatus.Operational) for (int k = 0; k < 2; k++) if (a == lights[k]) kills[k]++; };
+                var alive = new float[2];
+                for (int i = 0; i < 300 * 120 && !b.Over; i++) { b.Step(1f / 120f); for (int k = 0; k < 2; k++) if (!lights[k].IsOut) alive[k] += 1f / 120f; }
+                int left0 = b.Units.Count(u => u.Team == newTeam && !u.IsOut), left1 = b.Units.Count(u => u.Team != newTeam && !u.IsOut);
+                n++; if (left0 > 0 && left1 == 0) wins++; else if (left1 > 0 && left0 == 0) losses++;
+                for (int k = 0; k < 2; k++)
+                {
+                    int w = k == newTeam ? 0 : 1; var u = lights[k];
+                    stat[w, 0] += u.Stats.DamageDealt; stat[w, 1] += u.Stats.RearDamage; stat[w, 2] += u.IsOut ? 0 : 1; stat[w, 3] += kills[k]; stat[w, 4] += alive[k];
+                }
+            }
+            string Row(int w) => $"dealt {stat[w, 0] / n,4:0} ({100 * stat[w, 1] / MathF.Max(1, stat[w, 0]),2:0}% rear) survived {100 * stat[w, 2] / n,3:0}% kills {stat[w, 3] / n:0.00} alive {stat[w, 4] / n,3:0} s";
+            _o.WriteLine($"{name,-15} lance wins {wins,3} / loses {losses,3} of {n} | new light: {Row(0)} | old light: {Row(1)}");
+        }
+    }
+    private readonly Dictionary<BattleUnit, string> _last = new();
+}
