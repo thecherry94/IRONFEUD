@@ -337,7 +337,7 @@ public sealed class MechChassis
     /// <summary>The body plan at its reference (medium) size.</summary>
     public static MechChassis Body(MechModel model) => model switch
     {
-        MechModel.Bascinet => new MechChassis(),
+        MechModel.Bascinet => BascinetBody(),
         MechModel.Sicklefoot => SicklefootBody(),
         MechModel.Bodkin => BodkinBody(),
         MechModel.Brigandine => BrigandineBody(),
@@ -598,6 +598,47 @@ public sealed class MechChassis
         CockpitHitRadius = 0.09f,
         ShoulderCover = System.Array.Empty<ShoulderPlate>(),
         CollapseDrop = 2.7f,
+    };
+
+    /// <summary>
+    /// Bascinet at reference size: the "jumper" (picked at gate 1, 2026-12-12). Long open legs under a short V-shaped
+    /// torso; wide, high shoulders with a tall jet nacelle behind each (fixed to the torso), a small head sunk forward
+    /// between them, slim arms with the guns slung under the forearms. Its legs keep the reference lengths.
+    /// </summary>
+    private static MechChassis BascinetBody() => new()
+    {
+        HipWidth = 1.45f,
+        TorsoY = 0.45f,
+        ShoulderOffset = new Vector3(2.55f, 1.95f, -0.1f),
+        ElbowOffset = new Vector3(0.3f, -1.9f, -0.1f),
+        HeadOffset = new Vector3(0f, 2.3f, -1.05f),
+        RightArmMount = new Vector3(0f, -0.62f, -0.7f), // the cannon hangs under the forearm
+        LeftArmMount = new Vector3(0f, -0.55f, -1.0f),
+        TorsoMount = new Vector3(0.35f, 2.84f, 0.45f), // the rack behind the head, right of centre (the right side torso)
+        ChestMountLeft = new Vector3(-0.95f, 1.0f, -1.42f),
+        ChestMountRight = new Vector3(0.95f, 1.0f, -1.42f),
+        // The shoulder yokes and nacelles are part of the torso: nothing rides the arms.
+        ShoulderCover = System.Array.Empty<ShoulderPlate>(),
+        // A slim body: small section spheres as a core, boxes fitted to the model's blocks (measured from
+        // assets/mechs/bascinet.glb) for the open legs, the strut arms, the yokes and the nacelles.
+        TorsoHitOffset = new Vector3(0f, 1.3f, -0.1f),
+        TorsoHitRadius = 2.0f,
+        ArmHitOffset = new Vector3(0f, -0.1f, -1.2f),
+        ArmHitRadius = 0.6f,
+        LegsHitRadius = 1.1f,
+        CockpitHitOffset = new Vector3(0f, 0.12f, -0.72f),
+        BodyBoxes = new[]
+        {
+            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoLeft, Center = new Vector3(-2.30f, 2.52f, 0f), Size = new Vector3(1.46f, 0.96f, 1.66f) },
+            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoRight, Center = new Vector3(2.30f, 2.52f, 0f), Size = new Vector3(1.46f, 0.96f, 1.66f) },
+            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoLeft, Center = new Vector3(-1.80f, 2.26f, 1.15f), Size = new Vector3(1.5f, 3.0f, 1.6f) },
+            new BodyBox { Joint = BodyJoint.Torso, Section = Damage.MechSection.TorsoRight, Center = new Vector3(1.80f, 2.26f, 1.15f), Size = new Vector3(1.5f, 3.0f, 1.6f) },
+            new BodyBox { Joint = BodyJoint.Shoulder, Center = new Vector3(-0.03f, -0.52f, 0f), Size = new Vector3(0.9f, 2.2f, 1.0f) },
+            new BodyBox { Joint = BodyJoint.Elbow, Center = new Vector3(-0.03f, -0.08f, -1.19f), Size = new Vector3(0.76f, 1.04f, 3.18f) },
+            new BodyBox { Joint = BodyJoint.Hip, Center = new Vector3(0f, -1.6f, -0.15f), Size = new Vector3(1.25f, 2.5f, 0.85f) },
+            new BodyBox { Joint = BodyJoint.Knee, Center = new Vector3(0f, -1.7f, 0.19f), Size = new Vector3(0.95f, 2.6f, 1.69f) },
+            new BodyBox { Joint = BodyJoint.Ankle, Center = new Vector3(-0.03f, -0.1f, -0.33f), Size = new Vector3(1.53f, 1.04f, 2.75f) },
+        },
     };
 
     /// <summary>

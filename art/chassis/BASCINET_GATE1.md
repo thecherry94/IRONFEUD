@@ -1,5 +1,9 @@
 # Bascinet, gate 1: silhouette variants (2026-12-12)
 
+**Result:** Philipp picked **B, jumper** ("Let's go with B"), after asking for each variant to get its own leg
+design ("the leg meshes are almost identical at different scales"). B is now `art/chassis/bascinet.py` with its
+proportions in `MechChassis.BascinetBody`; A, C and D stay as `bascinet_a/c/d.py`.
+
 Four grey blockouts, each a different answer to "what is the medium that jumps in with one hard-hitting gun". Same
 loadout on the same hardpoints in all four (heavy cannon right arm, laser left arm, strike rack, chest small laser
 left, chest machine gun right), shown with the real weapon models. Build one with

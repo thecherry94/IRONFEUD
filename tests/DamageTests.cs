@@ -104,32 +104,31 @@ public class DamageTests
     }
 
     /// <summary>
-    /// Cover geometry (player note: shoulder and torso structures that give extra cover): the Bascinet's pauldron
-    /// flanges, swept forward beside the head, screen it from the side, so a side shot at the canopy strikes the arm;
-    /// head-on the chest is still the torso; with the arm destroyed its plates are gone. Torso-aimed shots (1.5 m
-    /// scatter) on the torso: side 78 -> 59 %, at 45° 67 -> 51 % (the arms take the rest). The Sicklefoot has none.
+    /// Cover geometry (player note: shoulder and torso structures that give extra cover). The redesigned Bascinet
+    /// carries a yoke over each shoulder and a tall jet nacelle behind it, all fixed to the torso: a shot at them
+    /// strikes that side torso, from the side or from behind. Head-on the
+    /// chest is still the centre torso. (The box Bascinet had pauldron plates riding its arms instead.)
     /// </summary>
     [Fact]
-    public void ShoulderPlates_ScreenTheBascinetsCore_FromTheSide()
+    public void TheBascinetsYokesAndNacelles_AreItsSideTorsos()
     {
         var sim = new MechSim(MechChassis.Medium());
         for (int i = 0; i < 240; i++) sim.Step(default, H);
-        Assert.Equal(4, sim.Pose.HitBoxes.Length);
-        Vector3 canopy = Volume(sim, MechSection.Cockpit).Center;
-        Assert.True(sim.Raycast(canopy + new Vector3(100, 0.3f, 0), -Vector3.UnitX, 200f, out var hit));
-        Assert.Equal(MechSection.ArmRight, hit.Section); // right side = +X
-        Assert.True(sim.Raycast(canopy + new Vector3(-100, 0.3f, 0), Vector3.UnitX, 200f, out hit));
-        Assert.Equal(MechSection.ArmLeft, hit.Section);
+        Assert.Contains(sim.Pose.HitBoxes, b => b.Section == MechSection.TorsoRight);
+        Vector3 torso = sim.Pose.TorsoWorldPosition;
+        // The top of the right nacelle, well above the shoulders (right side = +X), from the side and from behind.
+        Vector3 nacelle = torso + new Vector3(1.8f, 3.3f, 1.15f);
+        Assert.True(sim.Raycast(nacelle + new Vector3(100, 0, 0), -Vector3.UnitX, 200f, out var hit));
+        Assert.Equal(MechSection.TorsoRight, hit.Section);
+        Assert.True(sim.Raycast(nacelle + new Vector3(0, 0, 100), -Vector3.UnitZ, 200f, out hit));
+        Assert.Equal(MechSection.TorsoRight, hit.Section);
+        Assert.True(sim.Raycast(torso + new Vector3(-1.8f, 3.3f, 101.15f), -Vector3.UnitZ, 200f, out hit));
+        Assert.Equal(MechSection.TorsoLeft, hit.Section);
 
         Vector3 chest = Volume(sim, MechSection.Torso).Center;
         Assert.True(sim.Raycast(chest + new Vector3(0, 0, -100), Vector3.UnitZ, 200f, out hit));
         Assert.Equal(MechSection.Torso, hit.Section);
 
-        sim.Damage.Structure[(int)MechSection.ArmRight] = 0f;
-        Assert.True(sim.Raycast(canopy + new Vector3(100, 0.3f, 0), -Vector3.UnitX, 200f, out hit));
-        Assert.NotEqual(MechSection.ArmRight, hit.Section);
-
-        Assert.Empty(new MechSim(MechChassis.Medium(MechModel.Sicklefoot)).Pose.HitBoxes);
     }
 
     [Fact]

@@ -71,7 +71,8 @@ public class NewWeaponTests
         for (int i = 0; i < 120 * 6; i++)
         {
             AimSolver.Track(shooter.Sim.Pose, shooter.Sim.Locomotion.Body, shooter.Chassis, target.Volume(MechSection.Torso).Center, ref twist, ref aim);
-            shooter.Input = new MechInput { TwistTarget = twist, AimTarget = aim, FireMask = 1u };
+            // Converge on the target: the Bascinet's guns hang under its forearms, and a parallel stream passes low.
+            shooter.Input = new MechInput { TwistTarget = twist, AimTarget = aim, FireMask = 1u, Convergence = Vector3.Distance(shooter.Position, target.Position) };
             target.Input = new MechInput { Throttle = 1f, FireMask = 0b11u };
             b.Step(H);
             if (target.Sim.Shutdown)

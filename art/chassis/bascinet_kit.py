@@ -95,28 +95,33 @@ def legs_greaved(rig):
     _pelvis(rig, 1.5)
 
 
-def legs_strut(rig):
+def legs_strut(rig, pelvis=True):
     """B: landing gear. A thigh of two bare beams with the ram between them, a blade shin with a fin behind it, and a
-    splayed foot: two long toes and a heel spur. Light, open, made to take a landing."""
+    splayed foot: two long toes and a heel spur. Light, open, made to take a landing. The frame parts end in _core:
+    they are what is left of the leg when its armour is shot away."""
     l1, l2, toe, heel, h = _dims(rig)
     both, P = kit.both, prims.profile_x
     both(rig, "HipL", "LegLeft", "hip_drum", lambda: prims.drum(0.58, 1.25, 12, "hip"), paint="metal")
     for n, x in (("a", -0.42), ("b", 0.42)):
-        both(rig, "HipL", "LegLeft", "thigh_beam_" + n, lambda: prims.chamfer_box((0.3, 0.55, l1 - 0.7), 0.06, "beam"), at=(x, 0, -l1 / 2))
-    both(rig, "HipL", "LegLeft", "thigh_ram", lambda: upright(prims.drum(0.2, l1 - 0.9, 8, "ram")), at=(0, -0.05, -l1 / 2), paint="metal")
+        both(rig, "HipL", "LegLeft", f"thigh_{n}_core", lambda: prims.chamfer_box((0.3, 0.55, l1 - 0.7), 0.06, "beam"), at=(x, 0, -l1 / 2),
+             paint="metal")
+    both(rig, "HipL", "LegLeft", "ram_core", lambda: upright(prims.drum(0.2, l1 - 1.3, 8, "ram")), at=(0, -0.05, -l1 / 2 + 0.15), paint="metal")
     both(rig, "KneeL", "LegLeft", "knee_drum", lambda: prims.drum(0.5, 1.3, 12, "knee"), paint="metal")
-    both(rig, "KneeL", "LegLeft", "shin_blade",
-         lambda: P([(0.3, -0.4), (0.45, -l2 + 0.3), (-0.2, -l2 + 0.25), (-0.4, -l2 * 0.55), (-0.3, -0.4)], 0.7, "blade", chamfer=0.07))
+    both(rig, "KneeL", "LegLeft", "shin_core",
+         lambda: P([(0.3, -0.4), (0.22, -l2 + 0.32), (-0.18, -l2 + 0.3), (-0.4, -l2 * 0.55), (-0.3, -0.4)], 0.5, "blade", chamfer=0.07),
+         paint="metal")
     both(rig, "KneeL", "LegLeft", "shin_fin",
          lambda: P([(-0.3, -0.7), (-1.05, -1.3), (-0.95, -l2 * 0.5), (-0.35, -l2 * 0.72)], 0.32, "fin", chamfer=0.05))
     both(rig, "AnkleL", "LegLeft", "ankle_ball", lambda: prims.ball(0.42, "ankle"), paint="metal")
     for n, x in (("out", -0.55), ("in", 0.5)):
-        both(rig, "AnkleL", "LegLeft", "toe_" + n,
-             lambda: P([(-0.25, -0.32), (toe - 0.25, -h), (toe, -h), (toe, -h + 0.2), (0.3, 0.02), (-0.25, 0.05)], 0.48, "toe", chamfer=0.05),
-             at=(x, 0, 0))
-    both(rig, "AnkleL", "LegLeft", "heel_spur",
-         lambda: P([(0.2, -0.3), (-heel + 0.3, -h), (-heel, -h), (-heel, -h + 0.2), (0.0, 0.1), (0.2, 0.05)], 0.5, "spur", chamfer=0.05))
-    _pelvis(rig, 1.3, depth=1.7, height=1.2)
+        both(rig, "AnkleL", "LegLeft", f"toe_{n}_core",
+             lambda: P([(0.1, -0.34), (toe - 0.25, -h), (toe, -h), (toe, -h + 0.2), (0.45, -0.08), (0.1, -0.1)], 0.48, "toe", chamfer=0.05),
+             at=(x, 0, 0), paint="metal")
+    both(rig, "AnkleL", "LegLeft", "heel_core",
+         lambda: P([(0.2, -0.3), (-heel + 0.3, -h), (-heel, -h), (-heel, -h + 0.2), (0.0, 0.1), (0.2, 0.05)], 0.5, "spur", chamfer=0.05),
+         paint="metal")
+    if pelvis:
+        _pelvis(rig, 1.3, depth=1.7, height=1.2)
 
 
 def legs_pillar(rig):

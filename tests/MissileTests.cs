@@ -64,15 +64,22 @@ public class MissileTests
     [InlineData(ChassisClass.Medium, 250f)]
     public void UnguidedSalvos_HitWhatTheyAreAimedAt(ChassisClass shooterClass, float distance)
     {
-        var b = new BattleSim(new ArenaMap { Radius = 600f }) { TrackOutcome = false };
-        var shooter = b.AddUnit("S", 0, MechChassis.Create(shooterClass), new Vector3(0, 0, distance), 0f);
-        var targetChassis = MechChassis.Heavy();
-        var target = b.AddUnit("T", 1, targetChassis, Vector3.Zero, MathF.PI, damage: Tough(targetChassis));
-        float taken = Salvo(b, shooter, target, 4f);
-        var spec = shooter.Sim.Weapons.Mounts[2].Spec;
-        _out.WriteLine($"{spec.Name} at {distance} m: {shooter.Stats.Shots} rounds, {shooter.Stats.Hits} hits, {taken:0.0} of {spec.DamageAt(distance):0.0}");
-        Assert.Equal(spec.Pulses, shooter.Stats.Shots);
-        Assert.True(taken > 0.6f * spec.DamageAt(distance), $"only {taken:0.0} damage");
+        // Several salvos: one salvo's spread is a handful of dice (6 or 7 of 10 rounds decided the old single-salvo test).
+        float taken = 0f, expected = 0f;
+        const int salvos = 6;
+        for (uint seed = 1; seed <= salvos; seed++)
+        {
+            var b = new BattleSim(new ArenaMap { Radius = 600f }, seed) { TrackOutcome = false };
+            var shooter = b.AddUnit("S", 0, MechChassis.Create(shooterClass), new Vector3(0, 0, distance), 0f);
+            var targetChassis = MechChassis.Design(MechModel.Harrow); // a heavy's bulk (the Bascinet body at heavy size is a slim target)
+            var target = b.AddUnit("T", 1, targetChassis, Vector3.Zero, MathF.PI, damage: Tough(targetChassis));
+            taken += Salvo(b, shooter, target, 4f);
+            var spec = shooter.Sim.Weapons.Mounts[2].Spec;
+            expected += spec.DamageAt(distance);
+            Assert.Equal(spec.Pulses, shooter.Stats.Shots);
+        }
+        _out.WriteLine($"{shooterClass} rack at {distance} m: {taken:0.0} of {expected:0.0} over {salvos} salvos");
+        Assert.True(taken > 0.6f * expected, $"only {taken:0.0} of {expected:0.0} damage");
     }
 
     /// <summary>
