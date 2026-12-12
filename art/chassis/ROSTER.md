@@ -33,5 +33,21 @@ is a rebuild of one specific mech.
 | Sicklefoot, light | long low fuselage with a tail boom | thin bird legs | bubble | none: stub wings with pods | chin gun under the nose | fuselage, tail fin |
 | Bodkin, light | hooded cab thrust forward | tall thin bird legs | wrap-around windscreen under a hood | one oversized gun arm, one thin arm with a claw | the right arm | cab, mismatched arms |
 
-Planned and not built yet: per-chassis loadouts, the moving parts (Harrow's launcher elevating, Pavise's turret,
-Brigandine's head, Sicklefoot's chin gun turning), fitted hit volumes, detail.
+## State (2026-12-12)
+
+Built: all seven in the game, dressed by rule (`mechkit/dress.py`: joint clearances, plates, frame, wreck parts,
+number spots), hit volumes generated from the models (`art/hitdata`, `tools/refit.sh`), own loadouts for Harrow,
+Pavise, Bascinet, Brigandine and Sicklefoot in their own class (`MechChassis.ApplyOwnLoadout`), Pavise in lance
+battles (alternating with Harrow).
+
+Loadouts: Harrow heavy cannon, laser, arc missiles, two machine guns. Pavise two particle cannons, autocannon (back
+turret), two small lasers. Bascinet heavy cannon, pulse laser, rocket pod, small laser, machine gun. Brigandine
+particle cannon and laser over an autocannon each, machine gun. Sicklefoot two pulse lasers, rocket pod, flamethrower
+(chin), small laser. Barbican and Bodkin keep their class's.
+
+Not built: dedicated moving housings (a turret or cupola that turns as a part; the guns themselves already pivot on
+their mounts), an elevating launcher, hand detail. The motion check still reports failures on six of the seven, so
+models export with `--blockout`.
+
+Balance, 80 lance games: mean battle 90 s; kills per game light 0.27, medium 0.58, heavy 0.90, assault 0.95; survival
+25 / 33 / 33 / 40 %. Bigger is better again and lights are too weak: open.

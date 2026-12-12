@@ -51,7 +51,8 @@ public class MissileTests
     public void Light_HasARocketPod_Medium_AStrikeRack_Heavy_ArcMissiles()
     {
         Assert.Equal(WeaponSpec.RocketPod, new MechSim(MechChassis.Light()).Weapons.Mounts[2].Spec);
-        Assert.Equal(WeaponSpec.StrikeRack, new MechSim(MechChassis.Medium()).Weapons.Mounts[2].Spec);
+        Assert.Equal(WeaponSpec.StrikeRack, new MechSim(MechChassis.Create(ChassisClass.Medium, MechModel.Harrow)).Weapons.Mounts[2].Spec); // the class loadout
+        Assert.Equal(WeaponSpec.RocketPod, new MechSim(MechChassis.Medium()).Weapons.Mounts[2].Spec); // the Bascinet's own
         Assert.Equal(WeaponSpec.ArcMissiles, new MechSim(MechChassis.Heavy()).Weapons.Mounts[2].Spec);
         var assault = new MechSim(MechChassis.Assault()).Weapons.Mounts;
         Assert.Equal(6, assault.Count);
@@ -70,7 +71,7 @@ public class MissileTests
         for (uint seed = 1; seed <= salvos; seed++)
         {
             var b = new BattleSim(new ArenaMap { Radius = 600f }, seed) { TrackOutcome = false };
-            var shooter = b.AddUnit("S", 0, MechChassis.Create(shooterClass), new Vector3(0, 0, distance), 0f);
+            var shooter = b.AddUnit("S", 0, MechChassis.Create(shooterClass, shooterClass == ChassisClass.Light ? MechModel.Bascinet : MechModel.Harrow), new Vector3(0, 0, distance), 0f); // a body in a class not its own: the class loadout
             var targetChassis = MechChassis.Design(MechModel.Harrow); // a heavy's bulk (the Bascinet body at heavy size is a slim target)
             var target = b.AddUnit("T", 1, targetChassis, Vector3.Zero, MathF.PI, damage: Tough(targetChassis));
             taken += Salvo(b, shooter, target, 4f);

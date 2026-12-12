@@ -325,6 +325,7 @@ public sealed class MechChassis
         ApplyClass(c, cls);
         ApplyLoadout(c, cls, model);
         ApplyDesign(c, model);
+        if (cls == NativeClass(model)) ApplyOwnLoadout(c, model);
         c.FitGaitToLegs();
         c.ApplyModelArmour(model);
         return c;
@@ -368,6 +369,64 @@ public sealed class MechChassis
     /// Per-design quirks on top of the class: agility within the class band, armour split, loadout. Quirks waiting for
     /// systems that don't exist yet (stability, bracing, shoving, melee, logistics) are noted on each design.
     /// </summary>
+    /// <summary>
+    /// A design's own weapons, in its own weight class (the class loadouts above stay for a design built in another
+    /// class). The roster plan gives every chassis its own loadout so that no two fight alike
+    /// (art/chassis/ROSTER.md); the arms keep fire bits 0 and 1. Chassis not listed keep their class's loadout.
+    /// </summary>
+    private static void ApplyOwnLoadout(MechChassis c, MechModel model)
+    {
+        float s = c.Scale;
+        MountDef At(WeaponSpec w, Hardpoint h, Vector3 reference) => new MountDef(w, h) { Position = reference * s };
+        switch (model)
+        {
+            case MechModel.Harrow:
+                // The line trooper: the big gun, a laser in the hand arm, the launcher, two machine guns for what gets close.
+                c.Loadout =
+                [
+                    new(WeaponSpec.HeavyCannon, Hardpoint.RightArm), new(WeaponSpec.Laser, Hardpoint.LeftArm), new(WeaponSpec.ArcMissiles, Hardpoint.Rack),
+                    At(WeaponSpec.MachineGun, Hardpoint.Centre, c.ChestMountLeft / s), new(WeaponSpec.MachineGun, Hardpoint.ChestRight),
+                ];
+                break;
+            case MechModel.Pavise:
+                // An energy boat: a particle cannon in each pod, an autocannon in the back turret, two small lasers under the
+                // nose. No missiles. It runs hot.
+                c.Loadout =
+                [
+                    new(WeaponSpec.ParticleCannon, Hardpoint.RightArm), new(WeaponSpec.ParticleCannon, Hardpoint.LeftArm),
+                    At(WeaponSpec.Autocannon, Hardpoint.Centre, new Vector3(0f, 3.435f, 0.35f)),
+                    At(WeaponSpec.SmallLaser, Hardpoint.Centre, c.ChestMountLeft / s + new Vector3(-0.25f, 0f, 0f)),
+                    At(WeaponSpec.SmallLaser, Hardpoint.Centre, c.ChestMountLeft / s + new Vector3(0.25f, 0f, 0f)),
+                ];
+                break;
+            case MechModel.Bascinet:
+                // The jumper: its rifle, a pulse laser on the other arm, a rocket pod on the pack for the pass, two small guns.
+                c.Loadout =
+                [
+                    new(WeaponSpec.HeavyCannon, Hardpoint.RightArm), new(WeaponSpec.PulseLaser, Hardpoint.LeftArm), new(WeaponSpec.RocketPod, Hardpoint.Rack),
+                    new(WeaponSpec.SmallLaser, Hardpoint.ChestLeft), new(WeaponSpec.MachineGun, Hardpoint.ChestRight),
+                ];
+                break;
+            case MechModel.Brigandine:
+                // The gun platform: two guns in each arm, one over the other, a machine gun in the hull. No missiles.
+                c.Loadout =
+                [
+                    new(WeaponSpec.ParticleCannon, Hardpoint.RightArm), new(WeaponSpec.Laser, Hardpoint.LeftArm),
+                    At(WeaponSpec.Autocannon, Hardpoint.RightArm, c.ChestMountRight / s), At(WeaponSpec.Autocannon, Hardpoint.LeftArm, c.ChestMountLeft / s),
+                    At(WeaponSpec.MachineGun, Hardpoint.Centre, new Vector3(0f, 0.9f, -1.3f)),
+                ];
+                break;
+            case MechModel.Sicklefoot:
+                // The scout: a flamethrower under the nose, a pulse laser on each wing, a rocket pod, a small laser.
+                c.Loadout =
+                [
+                    new(WeaponSpec.PulseLaser, Hardpoint.RightArm), new(WeaponSpec.PulseLaser, Hardpoint.LeftArm), new(WeaponSpec.RocketPod, Hardpoint.Rack),
+                    At(WeaponSpec.Flamethrower, Hardpoint.Centre, c.ChestMountLeft / s), new(WeaponSpec.SmallLaser, Hardpoint.ChestRight),
+                ];
+                break;
+        }
+    }
+
     private static void ApplyDesign(MechChassis c, MechModel model)
     {
         switch (model)

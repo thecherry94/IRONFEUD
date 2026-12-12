@@ -98,6 +98,9 @@ public class BattleTests
 
     private static BattleSim Open() => new(new ArenaMap()) { TrackOutcome = false };
 
+    /// <summary>A medium with the class loadout (a burn laser in the left arm): the Bascinet, the roster's medium, carries its own.</summary>
+    private static MechChassis ClassMedium() => MechChassis.Create(ChassisClass.Medium, MechModel.Harrow);
+
     /// <summary>Shooter tracks a target 60 m ahead and pulls the left trigger once at t = 2 s.</summary>
     private (BattleUnit Shooter, BattleUnit Target) TrackAndFire(MechChassis shooterChassis, float seconds, Action<BattleSim, int>? during = null)
     {
@@ -118,7 +121,7 @@ public class BattleTests
     [Fact]
     public void LaserBurn_HeldOnTarget_DeliversItsFullDamage_AsOneHit()
     {
-        var (shooter, target) = TrackAndFire(MechChassis.Medium(), 4f);
+        var (shooter, target) = TrackAndFire(ClassMedium(), 4f);
         Assert.Equal(1, shooter.Stats.Shots);
         Assert.Equal(1, shooter.Stats.Hits);
         Assert.Equal(target.Sim.Damage.Max(MechSection.Torso) - WeaponSpec.Laser.Damage, target.Sim.Damage[MechSection.Torso], 2);
@@ -128,7 +131,7 @@ public class BattleTests
     public void LaserBurn_IsSpreadOverItsBurnTime()
     {
         float atHalf = 0f;
-        var (_, target) = TrackAndFire(MechChassis.Medium(), 4f, (b, i) =>
+        var (_, target) = TrackAndFire(ClassMedium(), 4f, (b, i) =>
         {
             if (i == 240 + (int)(120 * WeaponSpec.Laser.BurnTime / 2)) atHalf = b.Units[1].Sim.Damage.Max(MechSection.Torso) - b.Units[1].Sim.Damage[MechSection.Torso];
         });

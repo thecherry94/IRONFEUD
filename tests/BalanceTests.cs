@@ -77,13 +77,13 @@ public class BalanceTests
 
     /// <summary>
     /// The watch-mode lance (both sides field the same one): Harrow heavy, Barbican assault, and the light and medium
-    /// designs alternating by seed (Sicklefoot + Bascinet, Bodkin + Brigandine).
+    /// designs alternating by seed (Sicklefoot + Bascinet, Bodkin + Brigandine; Harrow and Pavise two seeds each).
     /// </summary>
     private static MechModel Roster(ChassisClass cls, uint seed) => cls switch
     {
         ChassisClass.Light => seed % 2 == 1 ? MechModel.Sicklefoot : MechModel.Bodkin,
         ChassisClass.Medium => seed % 2 == 1 ? MechModel.Bascinet : MechModel.Brigandine,
-        ChassisClass.Heavy => MechModel.Harrow,
+        ChassisClass.Heavy => seed % 4 < 2 ? MechModel.Harrow : MechModel.Pavise,
         _ => MechModel.Barbican,
     };
 

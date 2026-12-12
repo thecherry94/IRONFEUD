@@ -268,14 +268,14 @@ public partial class Main : Node3D
             case GameMode.WatchLance:
                 // One of each class per side: light skirmisher, medium, heavy line, assault anchor, each its class's
                 // dedicated design. Both sides field the same lance on a point-symmetric map: a fair match (mirrored model
-                // mixes tilted it ~59-41). The light and medium designs alternate with each restart.
+                // mixes tilted it ~59-41). The light and medium designs alternate with each restart, the heavy every second one.
                 bool first = _round % 2 == 1;
                 MechModel light = first ? SF : MechModel.Bodkin, medium = first ? MechModel.Bascinet : MechModel.Brigandine;
                 foreach (var (team, sign, name) in new[] { (0, 1f, "Alpha"), (1, -1f, "Bravo") })
                 {
                     Ai($"{name}-1", team, L, -45f * sign, sign * z, Personality.Balanced, light);
                     Ai($"{name}-2", team, M, -15f * sign, sign * z, Personality.Balanced, medium);
-                    Ai($"{name}-3", team, ChassisClass.Heavy, 15f * sign, sign * z2, Personality.Balanced, MechModel.Harrow);
+                    Ai($"{name}-3", team, ChassisClass.Heavy, 15f * sign, sign * z2, Personality.Balanced, _round % 4 < 2 ? MechModel.Harrow : MechModel.Pavise);
                     Ai($"{name}-4", team, ChassisClass.Assault, 45f * sign, sign * z2, Personality.Sniper, MechModel.Barbican);
                 }
                 break;
