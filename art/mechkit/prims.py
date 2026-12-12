@@ -104,3 +104,35 @@ def ball(radius, name, subdivisions=2):
     bm = bmesh.new()
     bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=radius)
     return _object(name, bm)
+
+
+def loft(stations, name, segments=12):
+    """A hull skinned over cross-sections along Y: fuselages, noses, canopies, limbs that swell and taper.
+
+    Each station is (y, width, height, z, roundness) or (y, width, height, z, roundness, x): a cross-section centred
+    at (x, y, z) in the X-Z plane. roundness 1 is an ellipse, 0 nearly a rectangle with eased corners; values between
+    give the cast-and-pressed shapes of real machines. Stations must run in increasing y. `segments` is the number
+    of points around each ring (8 or more); the ends are capped flat.
+    """
+    if len(stations) < 2:
+        raise ValueError("a loft needs at least two stations")
+    bm = bmesh.new()
+    rings = []
+    for st in stations:
+        y, w, h, z, roundness = st[:5]
+        x = st[5] if len(st) > 5 else 0.0
+        power = 2.0 / (2.0 + 6.0 * (1.0 - max(0.0, min(1.0, roundness))))  # superellipse: 1 = ellipse, toward 0.25 = boxy
+        ring = []
+        for k in range(segments):
+            t = 2.0 * math.pi * (k + 0.5) / segments
+            c, s = math.cos(t), math.sin(t)
+            px = math.copysign(abs(c) ** power, c) * w / 2.0
+            pz = math.copysign(abs(s) ** power, s) * h / 2.0
+            ring.append(bm.verts.new((x + px, y, z + pz)))
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        for k in range(segments):
+            bm.faces.new((a[k], b[k], b[(k + 1) % segments], a[(k + 1) % segments]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    return _object(name, bm)

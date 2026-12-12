@@ -138,6 +138,24 @@ class MorePrims(unittest.TestCase):
         outer = [v.co for v in p.data.vertices if abs(v.co.x) > 1.4]
         self.assertLess(max(c.z for c in outer) - min(c.z for c in outer), 1.01)  # the ends are half as tall
 
+    def test_loft_skins_a_closed_hull_over_its_stations(self):
+        hull = prims.loft([(-2.0, 1.0, 0.8, 0.0, 1.0), (0.0, 3.0, 2.0, 0.5, 0.4), (2.5, 1.2, 1.0, 0.2, 0.8, 0.3)], "hull", segments=12)
+        bm = bmesh.new()
+        bm.from_mesh(hull.data)
+        self.assertTrue(all(e.is_manifold for e in bm.edges))
+        self.assertGreater(bm.calc_volume(signed=True), 0.0)  # closed, and not inside out
+        xs = [v.co.x for v in bm.verts]
+        ys = [v.co.y for v in bm.verts]
+        zs = [v.co.z for v in bm.verts]
+        bm.free()
+        self.assertAlmostEqual(min(ys), -2.0, places=5)
+        self.assertAlmostEqual(max(ys), 2.5, places=5)
+        self.assertLess(max(xs), 1.5 + 1e-5)       # the widest station is 3 across
+        self.assertGreater(max(xs), 1.2)           # and a boxy station fills most of its width
+        self.assertGreater(max(zs), 1.2)           # raised by its z
+        with self.assertRaises(ValueError):
+            prims.loft([(0, 1, 1, 0, 1)], "one")
+
     def test_ball_is_round(self):
         b = prims.ball(0.5, "b")
         d = dims(b)
