@@ -130,7 +130,9 @@ public sealed class MechWeapons
                 Hardpoint.LeftArm => new WeaponMount(spec, 0, muzzle, barrel: barrel, gimbalCone: cone),
                 Hardpoint.ChestLeft => new WeaponMount(spec, -1, muzzle, MechSection.TorsoLeft, barrel, cone),
                 Hardpoint.ChestRight => new WeaponMount(spec, -1, muzzle, MechSection.TorsoRight, barrel, cone),
-                _ => new WeaponMount(spec, -1, muzzle, TorsoSectionAt(t.TorsoMount.X, t.Scale), barrel, cone),
+                Hardpoint.Centre => new WeaponMount(spec, -1, muzzle, MechSection.Torso, barrel, cone),
+                // A rack stands over whichever torso section its own anchor is in.
+                _ => new WeaponMount(spec, -1, muzzle, TorsoSectionAt(t.MountAnchor(i).X, t.Scale), barrel, cone),
             });
             w.Mounts[^1].Scale = t.Scale;
         }

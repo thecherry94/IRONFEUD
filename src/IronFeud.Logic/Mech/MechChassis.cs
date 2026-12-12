@@ -833,6 +833,14 @@ public sealed class MechChassis
         Loadout = [new MountDef(right, Hardpoint.RightArm), new MountDef(left, Hardpoint.LeftArm), .. rest];
     }
 
+    /// <summary>
+    /// Moves weapon <paramref name="index"/> of the loadout to a hardpoint and a spot of this design's own (given at
+    /// reference size, in the hardpoint's frame: elbow for arms, torso otherwise). Weapon placement is part of a
+    /// chassis' design: one carries its main gun in an arm, another low in a side torso or over a shoulder. The weapon
+    /// keeps its place in the loadout (its fire bit).
+    /// </summary>
+    public void Place(int index, Hardpoint at, Vector3 position) => Loadout[index] = Loadout[index] with { At = at, Position = position * Scale };
+
     /// <summary>The weapon on the right arm (the first one), if any.</summary>
     public WeaponSpec? RightArmWeapon => Array.Find(Loadout, m => m.At == Hardpoint.RightArm).Weapon;
 
@@ -846,6 +854,7 @@ public sealed class MechChassis
     /// </summary>
     public Vector3 MountAnchor(int index)
     {
+        if (Loadout[index].Position is { } placed) return placed;
         var at = Loadout[index].At;
         int k = 0;
         for (int i = 0; i < index; i++) if (Loadout[i].At == at) k++;
@@ -856,6 +865,7 @@ public sealed class MechChassis
             Hardpoint.LeftArm => LeftArmMount - new Vector3(0f, step, 0f),
             Hardpoint.Rack => TorsoMount + new Vector3(MathF.Sign(TorsoMount.X) * step, 0f, 0f),
             Hardpoint.ChestLeft => ChestMountLeft - new Vector3(step, 0f, 0f),
+            Hardpoint.Centre => new Vector3(0f, 0.5f * (ChestMountLeft.Y + ChestMountRight.Y) - step, 0.5f * (ChestMountLeft.Z + ChestMountRight.Z)),
             _ => ChestMountRight + new Vector3(step, 0f, 0f),
         };
     }
@@ -949,7 +959,20 @@ public sealed class MechChassis
 }
 
 /// <summary>Where on the body a weapon is bolted: an arm, the shoulder rack, or a chest anchor.</summary>
-public enum Hardpoint { RightArm, LeftArm, Rack, ChestLeft, ChestRight }
+/// <summary>
+/// Where a weapon is carried, which decides what it rides, how it aims and what takes it away. Arm mounts ride the
+/// forearm, aim with the arm (fast, wide) and go with the arm. The others are fixed to the torso and aim with it:
+/// ChestLeft / ChestRight are anywhere in that side torso (low in the hull, high over the shoulder), Centre is in the
+/// centre torso (a chin or spine mount), Rack is on the back or deck in whichever torso section it stands over.
+/// </summary>
+public enum Hardpoint { RightArm, LeftArm, Rack, ChestLeft, ChestRight, Centre }
 
 /// <summary>One weapon of a loadout and the hardpoint it sits on.</summary>
-public readonly record struct MountDef(WeaponSpec Weapon, Hardpoint At);
+public readonly record struct MountDef(WeaponSpec Weapon, Hardpoint At)
+{
+    /// <summary>
+    /// Its own anchor in the hardpoint's frame at the chassis' size (see <see cref="MechChassis.Place"/>); null = the
+    /// chassis' standard spot for that hardpoint.
+    /// </summary>
+    public Vector3? Position { get; init; }
+}

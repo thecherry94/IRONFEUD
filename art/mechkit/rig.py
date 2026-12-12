@@ -149,8 +149,9 @@ class Rig:
         return obj
 
 
+HARDPOINT_JOINTS = {"RightArm": "ElbowR", "LeftArm": "ElbowL", "Rack": "Torso", "ChestLeft": "Torso", "ChestRight": "Torso", "Centre": "Torso"}
 OVERRIDES = ("L1", "L2", "L3", "HipWidth", "HipRootY", "TorsoBaseY", "TorsoY", "HeadOffset", "ShoulderOffset", "ElbowOffset",
-             "ToeLength", "HeelLength", "AnkleHeight", "Mounts", "LegsFrom")
+             "ToeLength", "HeelLength", "AnkleHeight", "Mounts", "MountAt", "LegsFrom")
 
 
 def _read(model, path=None):
@@ -217,6 +218,13 @@ def _override(data, o):
             data["foot"][name] = o[key]
     for index, pos in o.get("Mounts", {}).items():
         data["mounts"][int(index)]["pos"] = list(pos)
+    # A variant may carry a weapon elsewhere: on another hardpoint (the names of MechChassis' Hardpoint), which also
+    # decides the joint it rides.
+    for index, at in o.get("MountAt", {}).items():
+        if at not in HARDPOINT_JOINTS:
+            raise ValueError(f"unknown hardpoint '{at}'; one of {sorted(HARDPOINT_JOINTS)}")
+        data["mounts"][int(index)]["hardpoint"] = at
+        data["mounts"][int(index)]["joint"] = HARDPOINT_JOINTS[at]
 
     world = {}
     for j in data["joints"]:

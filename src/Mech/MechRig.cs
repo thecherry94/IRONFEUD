@@ -247,7 +247,7 @@ public sealed class MechRig
             var (spec, at) = t.Loadout[i];
             Vector3 anchor = t.MountAnchor(i).ToGodot() / s;
             if (at == Hardpoint.Rack) r.BuildRack(r.Torso, spec, anchor);
-            else if (at is Hardpoint.ChestLeft or Hardpoint.ChestRight) r.BuildWeapon(r.Torso, spec, anchor);
+            else if (at is Hardpoint.ChestLeft or Hardpoint.ChestRight or Hardpoint.Centre) r.BuildWeapon(r.Torso, spec, anchor);
         }
         if (t.PointDefense > 0) r.BuildPointDefense(r.Torso, t);
         return r;
