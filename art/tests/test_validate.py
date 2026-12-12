@@ -204,6 +204,19 @@ class Validate(unittest.TestCase):
         self.assertEqual(len(fails), 1)
         self.assertIn("Piston__bad__A", fails[0].detail)
 
+    def test_silhouettes_are_height_normalised_grids_and_overlap_compares_them(self):
+        front = validate.silhouette(self.rig, "front", rows=24)
+        side = validate.silhouette(self.rig, "side", rows=24)
+        self.assertEqual((len(front), len(front[0])), (24, 48))
+        self.assertTrue(any(front[0]) and any(front[-1]), "the model should reach the top and bottom rows")
+        self.assertEqual(validate.overlap(front, front), 1.0)
+        self.assertLess(validate.overlap(front, side), 0.95)
+        empty = [[0] * 48 for _ in range(24)]
+        self.assertEqual(validate.overlap(front, empty), 0.0)
+        # A biped seen from the front is symmetric about the middle column, give or take a cell.
+        row = front[12]
+        self.assertLess(abs(sum(row[:24]) - sum(row[24:])), 4)
+
     def test_hit_fit_reports_and_gates(self):
         fit = validate.hit_fit(self.rig)
         for view in ("front", "side"):

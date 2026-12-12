@@ -44,6 +44,7 @@ def main(argv):
     p.add_argument("--keep-blend", action="store_true")
     p.add_argument("--tile", help="write only this chassis' line-up silhouette tile to this path")
     p.add_argument("--no-validate", action="store_true")
+    p.add_argument("--silhouette", help="write the standing front and side silhouette grids to this JSON file (see art/roster.py)")
     a = p.parse_args(argv)
 
     t0 = time.time()
@@ -73,6 +74,11 @@ def main(argv):
 
     if a.tile:
         review.lineup_tile(rig, a.tile)
+        return 0
+    if a.silhouette:
+        import json
+        with open(a.silhouette, "w", encoding="utf-8") as f:
+            json.dump({"name": tag, "front": validate.silhouette(rig, "front"), "side": validate.silhouette(rig, "side")}, f)
         return 0
     if a.no_validate:
         return 0

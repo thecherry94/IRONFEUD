@@ -322,6 +322,53 @@ def hit_fit(rig, step=0.1):
     return out
 
 
+def silhouette(rig, view, rows=48):
+    """The standing model's outline as a grid of 0/1 rows (top row first), for comparing chassis with each other.
+
+    Every chassis is scaled to the same height (`rows` cells) so the grid holds its proportions, not its size; the
+    grid is 2 x rows cells wide with the model centred in it, feet on the bottom row. view: 'front' or 'side'.
+    Antennas are left out (a whip is not a shape); weapons stay in: where a design carries its guns is part of it.
+    """
+    rig.apply_pose("stand")
+    parts = [p for p in rig.parts if not p.name.endswith("__wreck") and "__antenna" not in p.name]
+    bm = bmesh.new()
+    for p in parts:
+        part = _bm(p, world=True)
+        tmp = bpy.data.meshes.new("tmp")
+        part.to_mesh(tmp)
+        part.free()
+        bm.from_mesh(tmp)
+        bpy.data.meshes.remove(tmp)
+    tree = BVHTree.FromBMesh(bm)
+    bm.free()
+    lo, hi = _world_bounds(parts)
+    axis, u = (1, 0) if view == "front" else (0, 1)
+    direction = Vector((0, -1, 0)) if view == "front" else Vector((1, 0, 0))
+    cell = (hi.z - lo.z) / rows
+    mid = (lo[u] + hi[u]) / 2
+    grid = []
+    for r in range(rows):
+        z = hi.z - (r + 0.5) * cell
+        row = []
+        for c in range(2 * rows):
+            origin = Vector((0, 0, z))
+            origin[u] = mid + (c + 0.5 - rows) * cell
+            origin[axis] = 500.0 if view == "front" else -500.0
+            row.append(1 if tree.ray_cast(origin, direction)[0] is not None else 0)
+        grid.append(row)
+    return grid
+
+
+def overlap(a, b):
+    """How alike two silhouette grids are: shared cells over cells either covers (1 = identical, 0 = disjoint)."""
+    both = either = 0
+    for ra, rb in zip(a, b):
+        for x, y in zip(ra, rb):
+            both += x and y
+            either += x or y
+    return both / either if either else 1.0
+
+
 def run(rig, envelope=None, budget=80000, hit_thresholds=None):
     """All checks. Returns the failures (empty = valid)."""
     fails = []
