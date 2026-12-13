@@ -86,6 +86,21 @@ public partial class Battlefield : Node3D
         }
     }
 
+    private bool _silent;
+
+    /// <summary>
+    /// Plays the battle forward without showing it (to start watching at a later moment): the same fixed steps the
+    /// physics tick would take, with effects and sound held back; lost sections and hit marks are kept.
+    /// </summary>
+    public void FastForward(float seconds)
+    {
+        _silent = true;
+        float h = 1f / Engine.PhysicsTicksPerSecond;
+        while (Battle.Time < seconds - h * 0.5f && !Battle.Over) Battle.Step(h);
+        _silent = false;
+        foreach (var m in _mechs) m.SyncFromSimulation();
+    }
+
     public MechNode? NodeOf(BattleUnit? u) => u != null && _nodes.TryGetValue(u, out var n) ? n : null;
 
     public override void _PhysicsProcess(double delta)
@@ -207,6 +222,7 @@ public partial class Battlefield : Node3D
         if (node == null) return;
         node.OnDamaged(report);
         _marks?.OnDamaged(node, report);
+        if (_silent) return;
         Effects?.OnDamaged(node, report, at.ToGodot());
         Audio?.OnDamaged(node, report, at.ToGodot());
         Damaged?.Invoke(node, report, at.ToGodot(), NodeOf(attacker));

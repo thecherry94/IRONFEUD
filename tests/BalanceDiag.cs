@@ -246,6 +246,52 @@ public class BalanceDiag
             hit = 0;
         }
     }
+    /// <summary>
+    /// Plays a bookmarked watch battle again (B in the game writes bookmarks.log) and traces the bookmarked mech from
+    /// 20 s before the moment to 10 s after it. IRONFEUD_BOOKMARK picks the entry (default: the last one).
+    /// </summary>
+    [Fact]
+    public void Bookmark()
+    {
+        if (Environment.GetEnvironmentVariable("IRONFEUD_DIAG") != "1") return;
+        string dir = AppContext.BaseDirectory;
+        while (!System.IO.File.Exists(System.IO.Path.Combine(dir, "IRONFEUD.sln"))) dir = System.IO.Path.GetDirectoryName(dir) ?? throw new InvalidOperationException("project folder not found");
+        string path = System.IO.Path.Combine(dir, "bookmarks.log");
+        if (!System.IO.File.Exists(path)) { _o.WriteLine("no bookmarks.log: press B in a watch match first"); return; }
+        var lines = System.IO.File.ReadAllLines(path).Where(l => l.Trim().Length > 0).ToArray();
+        string? pick = Environment.GetEnvironmentVariable("IRONFEUD_BOOKMARK");
+        string line = pick == null ? lines[^1] : lines.First(l => l.StartsWith(pick + " "));
+        var mark = IronFeud.Logic.Battle.Bookmark.Parse(line);
+        _o.WriteLine(line);
+        _o.WriteLine("watch it: " + mark.Command);
+        var b = mark.Battle();
+        var unit = b.Units.First(u => u.Name == mark.Unit);
+        float hit = 0; b.Damaged += (tg, r, _, a) => { if (tg == unit) hit += r.Amount; };
+        float from = MathF.Max(0f, mark.Time - 20f), to = mark.Time + 10f;
+        for (int i = 0; b.Time < to && !b.Over; i++)
+        {
+            b.Step(1f / 120f);
+            if (MathF.Abs(b.Time - mark.Time) < 0.5f / 120f)
+            {
+                float off = MathF.Sqrt(MathF.Pow(unit.Position.X - mark.X, 2) + MathF.Pow(unit.Position.Z - mark.Z, 2));
+                _o.WriteLine(off < 0.5f ? $"--- the bookmark ({mark.Time:0.0} s): the replay matches the watched battle ---"
+                    : $"--- the bookmark ({mark.Time:0.0} s): REPLAY DIFFERS by {off:0} m from what was watched; do not trust this trace ---");
+            }
+            if (b.Time < from || i % 60 != 0) continue;
+            var body = unit.Sim.Locomotion.Body;
+            string state = unit.IsOut ? "OUT" : "player";
+            if (unit.Ai is { } ai && !unit.IsOut)
+            {
+                string Seen(BattleUnit e) => ai.Contacts.TryGetValue(e, out var k) ? k.Visible ? "seen" : $"unseen {b.Time - k.LastSeen:0.0}s" : "unknown";
+                string tgs = ai.Target is { } tg ? $"{tg.Name} {IronFeud.Logic.Core.MathUtil.PlanarDistance(unit.Position, tg.Position):0} m {Seen(tg)}{(tg.Ai?.Target == unit ? ", hunts me" : "")}" : "-";
+                string guns = ai.FireTarget is { } ft ? $" guns on {ft.Name}" : "";
+                state = $"{ai.Action,-7} {(ai.Plan != AiPilot.LightPlan.None ? ai.Plan.ToString() : ""),-8}{(ai.Evading ? "ev " : "   ")}tgt {tgs}{guns}";
+            }
+            int hunters = b.Units.Count(e => e.Team != unit.Team && !e.IsOut && e.Ai?.Target == unit);
+            _o.WriteLine($"{b.Time,6:0.0}s v {100 * body.V / unit.Chassis.VMax,4:0}% heat {unit.Sim.Weapons.Heat,4:0.00} pos ({unit.Position.X,4:0},{unit.Position.Z,4:0}) {state} | hunters {hunters} hp {100 * unit.Sim.Damage.Fraction(MechSection.Torso),3:0}% took {hit,3:0}");
+            hit = 0;
+        }
+    }
     /// <summary>Lance against lance, one side's light with the doctrine under test, the other's without: who wins, what the lights do.</summary>
     [Fact]
     public void LightDoctrineDuel()

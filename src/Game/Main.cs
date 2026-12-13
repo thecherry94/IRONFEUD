@@ -39,7 +39,7 @@ public partial class Main : Node3D
         "W/S throttle (holds) · X stop · A/D turn legs · mouse twist & aim · arrows fine twist/aim · C center torso · Space jump jets · LMB/RMB/MMB or 1-6 weapon groups · [ ] pick weapon · Shift+N in/out of group N · Ctrl+N chain/alpha\n" +
         "V camera · Tab inspect · F3 gait debug · F4 AI overlay · L next class · M next model · R restart · T next map (no man's land / hills / flat) · P pause · O slow-mo · Esc mouse · hold the reticle on a target to lock arc missiles\n" + ModeKeys;
     private const string WatchHelp =
-        "Tab next mech · K change its personality · 1 chase · 2 cockpit · 3 orbit · 4 overview (drag / wheel) · F3 gait debug · F4 AI overlay · R restart · T next map (no man's land / hills / flat) · P pause · O slow-mo\n" + ModeKeys;
+        "Tab next mech · B bookmark this moment · K change its personality · 1 chase · 2 cockpit · 3 orbit · 4 overview (drag / wheel) · F3 gait debug · F4 AI overlay · R restart · T next map (no man's land / hills / flat) · P pause · O slow-mo\n" + ModeKeys;
     private const string ParadeHelp =
         "Tab next mech · 1 chase · 2 cockpit · 3 orbit (drag / wheel) · 4 overview · F3 gait debug · O slow-mo (¼ speed) · P pause · R restart · T next map (no man's land / hills / flat)\n" + ModeKeys;
 
@@ -48,6 +48,10 @@ public partial class Main : Node3D
     private MechModel _playerModel = MechModel.Bascinet;
     private (float Theta, float Phi, float Radius)? _orbit;
     private uint _round;
+    private float _startAt;
+    private float _bookmarkAt = -1f;
+    private string? _selectName;
+    private double _bannerUntil = -1;
     private bool _rangeDemo, _gaitDebug, _aiOverlay = true;
     private readonly List<MechSection> _strip = new();
     private MapKind _map = MapKind.NoMansLand;
@@ -117,6 +121,11 @@ public partial class Main : Node3D
                 case "--camera=overview": _cameraOverride = CameraMode.Overview; break;
             }
             if (arg.StartsWith("--seed=") && uint.TryParse(arg[7..], out uint seed)) ArenaSeed = seed;
+            if (arg.StartsWith("--round=") && uint.TryParse(arg[8..], out uint round) && round > 0) _round = round - 1;
+            // --bookmark=T writes a bookmark when the battle reaches T seconds (to check that a replay matches the game).
+            if (arg.StartsWith("--bookmark=") && float.TryParse(arg[11..], System.Globalization.CultureInfo.InvariantCulture, out float mark)) _bookmarkAt = mark;
+            if (arg.StartsWith("--at=") && float.TryParse(arg[5..], System.Globalization.CultureInfo.InvariantCulture, out float at)) _startAt = at;
+            if (arg.StartsWith("--select=") && !int.TryParse(arg[9..], out _)) _selectName = arg[9..];
             // --model=brigandine: the player's mech is that chassis in its own class (range, autopilot, play modes).
             if (arg.StartsWith("--model=") && System.Enum.TryParse(arg[8..], true, out MechModel chosen))
             {
@@ -185,8 +194,7 @@ public partial class Main : Node3D
         }
         else
         {
-            var map = _map == MapKind.NoMansLand ? ArenaMap.NoMansLand(ArenaSeed) : ArenaMap.Arena(ArenaSeed, hills: _map == MapKind.Hills);
-            battle = new BattleSim(map, ArenaSeed * 31u + _round);
+            battle = new BattleSim(WatchBattle.Map(MapName, ArenaSeed), WatchBattle.BattleSeed(ArenaSeed, _round));
             SpawnTeams(battle, mode);
         }
         Arena.Build(_session, battle.Map, ArenaSeed);
@@ -245,7 +253,34 @@ public partial class Main : Node3D
         _session.AddChild(_panel);
 
         int first = _selectAtStart >= 0 ? Mathf.Min(_selectAtStart, _battlefield.Mechs.Count - 1) : mode == GameMode.Parade ? ParadeStartLane : 0;
-        Select(_player ?? _battlefield.Mechs[first]); // parade: start on the medium Sicklefoot
+        var named = _selectName != null ? _battlefield.Mechs.FirstOrDefault(m => m.Unit.Name == _selectName) : null;
+        Select(_player ?? named ?? _battlefield.Mechs[first]); // parade: start on the medium Sicklefoot
+        if (named != null && _startAt > 0f) _camera.SetMode(CameraMode.Chase);
+        if (_startAt > 0f && Watching) _battlefield.FastForward(_startAt);
+        _startAt = 0f;
+    }
+
+    private string MapName => WatchBattle.Maps[(int)_map];
+    private static WatchKind Kind(GameMode mode) => mode switch { GameMode.Watch1v1 => WatchKind.Duel, GameMode.Watch2v2 => WatchKind.Pairs, _ => WatchKind.Lance };
+
+    /// <summary>The personalities the viewer changed in this mode (K), by unit name.</summary>
+    private Dictionary<string, Personality> PersonalitiesOf(GameMode mode) =>
+        _personalities.Where(p => p.Key.StartsWith($"{mode}:")).ToDictionary(p => p.Key[($"{mode}:".Length)..], p => p.Value);
+
+    /// <summary>
+    /// Writes the moment being watched to bookmarks.log in the project folder: enough to play the same battle again
+    /// headless (<c>BalanceDiag.Bookmark</c>) or to start the game there (<c>--at</c>).
+    /// </summary>
+    private void WriteBookmark()
+    {
+        if (!Watching || _selected == null) return;
+        var u = _selected.Unit;
+        var mark = new Bookmark(Kind(_mode), MapName, ArenaSeed, _round, _battlefield.Battle.Time, u.Name, u.Position.X, u.Position.Z, PersonalitiesOf(_mode));
+        string path = ProjectSettings.GlobalizePath("res://bookmarks.log");
+        int n = System.IO.File.Exists(path) ? System.IO.File.ReadAllLines(path).Count(l => l.Trim().Length > 0) + 1 : 1;
+        System.IO.File.AppendAllText(path, $"{n} {System.DateTime.Now:yyyy-MM-dd_HH:mm} {mark.Format()}\n");
+        _hud.ShowBanner($"BOOKMARK {n}", Colors.White, $"{u.Name} at {_battlefield.Battle.Time:0} s");
+        _bannerUntil = _clock + 1.5;
     }
 
     private void SpawnTeams(BattleSim b, GameMode mode)
@@ -256,34 +291,13 @@ public partial class Main : Node3D
                 _personalities.GetValueOrDefault($"{mode}:{name}", p));
         void Player(float x, float z) => b.AddUnit("Player", 0, MechChassis.Create(_playerClass, _playerModel), new Vec3(x, 0f, z), 0f);
 
-        const ChassisClass M = ChassisClass.Medium, L = ChassisClass.Light;
-        const MechModel SF = MechModel.Sicklefoot, BR = MechModel.Brigandine;
+        const ChassisClass M = ChassisClass.Medium;
+        const MechModel BR = MechModel.Brigandine;
         const float z = ArenaMap.ArenaSpawnZ, z2 = z + 17f, x = 30f;
         switch (mode)
         {
-            case GameMode.Watch1v1:
-                Ai("Alpha-1", 0, M, 0f, z, Personality.Balanced);
-                Ai("Bravo-1", 1, M, 0f, -z, Personality.Brawler, BR);
-                break;
-            case GameMode.Watch2v2:
-                Ai("Alpha-1", 0, M, x, z, Personality.Brawler);
-                Ai("Alpha-2", 0, M, -x, z2, Personality.Sniper, BR);
-                Ai("Bravo-1", 1, M, -x, -z, Personality.Balanced, BR);
-                Ai("Bravo-2", 1, M, x, -z2, Personality.Sniper);
-                break;
-            case GameMode.WatchLance:
-                // One of each class per side: light skirmisher, medium, heavy line, assault anchor, each its class's
-                // dedicated design. Both sides field the same lance on a point-symmetric map: a fair match (mirrored model
-                // mixes tilted it ~59-41). The light and medium designs alternate with each restart, the heavy every second one.
-                bool first = _round % 2 == 1;
-                MechModel light = first ? SF : MechModel.Bodkin, medium = first ? MechModel.Bascinet : MechModel.Brigandine;
-                foreach (var (team, sign, name) in new[] { (0, 1f, "Alpha"), (1, -1f, "Bravo") })
-                {
-                    Ai($"{name}-1", team, L, -45f * sign, sign * z, Personality.Balanced, light);
-                    Ai($"{name}-2", team, M, -15f * sign, sign * z, Personality.Balanced, medium);
-                    Ai($"{name}-3", team, ChassisClass.Heavy, 15f * sign, sign * z2, Personality.Balanced, _round % 4 < 2 ? MechModel.Harrow : MechModel.Pavise);
-                    Ai($"{name}-4", team, ChassisClass.Assault, 45f * sign, sign * z2, Personality.Sniper, MechModel.Barbican);
-                }
+            case GameMode.Watch1v1 or GameMode.Watch2v2 or GameMode.WatchLance:
+                WatchBattle.Spawn(b, Kind(mode), _round, PersonalitiesOf(mode));
                 break;
             case GameMode.Play1v1:
                 Player(0f, z);
@@ -345,6 +359,7 @@ public partial class Main : Node3D
             _aiOverlay = !_aiDraw.ShowAi;
             _aiDraw.ShowAi = _panel.Visible = _aiOverlay;
         }
+        else if (e.IsAction("bookmark")) WriteBookmark();
         else if (e.IsAction("pause")) GetTree().Paused = !GetTree().Paused;
         else if (e.IsAction("slow_motion")) Engine.TimeScale = Engine.TimeScale < 1.0 ? 1.0 : 0.25;
         else if (e.IsAction("restart")) StartSession(_mode);
@@ -377,6 +392,11 @@ public partial class Main : Node3D
         if (GetTree().Paused) return;
         _clock += delta;
         var battle = _battlefield.Battle;
+        if (_bookmarkAt >= 0f && battle.Time >= _bookmarkAt)
+        {
+            WriteBookmark();
+            _bookmarkAt = -1f;
+        }
         if (battle.Over && _restartAt < 0)
         {
             _restartAt = _clock + 9.0;
@@ -385,5 +405,10 @@ public partial class Main : Node3D
                 "next round in a few seconds · R to restart now");
         }
         else if (_restartAt > 0 && _clock > _restartAt) StartSession(_mode);
+        if (_bannerUntil > 0 && _clock > _bannerUntil && _restartAt < 0)
+        {
+            _hud.ShowBanner(null, Colors.White);
+            _bannerUntil = -1;
+        }
     }
 }
