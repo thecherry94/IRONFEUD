@@ -62,7 +62,8 @@ public sealed class SecondaryMotion
     }
 
     /// <summary>Wreck: everything relaxes to rest except the torso, which slumps forward.</summary>
-    public void StepCollapsed(float h)
+    /// <param name="slump">Forward pitch the torso sags to, radians.</param>
+    public void StepCollapsed(float h, float slump = 0.45f)
     {
         BounceY.Step(0f, h);
         TorsoYaw.Step(0f, h);
@@ -73,7 +74,7 @@ public sealed class SecondaryMotion
             Arms[i].Step(0f, h);
             Elbows[i].Step(0f, h);
         }
-        TorsoPitch.X = MathUtil.Lerp(TorsoPitch.X, 0.45f, h * 1.5f);
+        TorsoPitch.X = MathUtil.Lerp(TorsoPitch.X, slump, h * 1.5f);
         Trauma = MathF.Max(0f, Trauma - h * 1.6f);
     }
 

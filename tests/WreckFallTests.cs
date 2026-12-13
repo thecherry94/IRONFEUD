@@ -82,6 +82,8 @@ public class WreckFallTests
         Settle(shot);
         Assert.InRange(MathF.Abs(MathUtil.WrapAngle(shot.Locomotion.FallHeading)), 0f, 0.3f);
         Assert.True(shot.Locomotion.FallDown);
+        for (int i = 0; i < 6 * 120; i++) shot.Step(default, H); // long after: the slump has finished
+        Assert.True(WreckShape.Clearance(shot.Pose, null) > -0.15f, $"face down, {-WreckShape.Clearance(shot.Pose, null):0.00} m in the ground");
 
         var legless = Mech(MechModel.Harrow);
         for (int i = 0; i < 400 && !legless.IsOut; i++)
@@ -140,6 +142,9 @@ public class WreckFallTests
                 Assert.InRange(Vector3.Distance(leg.AnkleWorld, hull), 0f, reach);
                 Assert.True(leg.AnkleWorld.Y > -1.5f * sim.Chassis.Scale, $"{model}: a foot {leg.AnkleWorld.Y:0.0} m under the ground");
             }
+            // Nothing above the legs is in the ground (measured 2026-12-13: a medium killed by a cockpit hit fell on
+            // its face and sank, because only the torso was tested and the torso sagged on after landing).
+            Assert.True(WreckShape.Clearance(sim.Pose, null) > -0.15f, $"{model}: {-WreckShape.Clearance(sim.Pose, null):0.00} m in the ground");
             // Arms hang down, not up in the air.
             for (int i = 0; i < 2; i++) Assert.True(sim.Pose.ElbowWorldPositions[i].Y < hull.Y + 1.2f * sim.Chassis.Scale + 0.5f * sim.Chassis.HipHeight, $"{model}: elbow at {sim.Pose.ElbowWorldPositions[i].Y:0.0}, hull at {hull.Y:0.0}");
         }

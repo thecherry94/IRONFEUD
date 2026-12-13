@@ -173,7 +173,7 @@ public sealed class MechLocomotion
             Body.V = Body.Acc = Body.Omega = 0f;
             Gait.G = System.MathF.Max(0f, Gait.G - h);
             if (Falling) StepFall(h);
-            Secondary.StepCollapsed(h);
+            Secondary.StepCollapsed(h, Falling ? 0f : 0.45f); // a slump on the spot folds forward; a body going over stays stiff
             Solve();
             return;
         }
@@ -330,10 +330,6 @@ public sealed class MechLocomotion
     private float _groundVel, _supportLag;
     private Vector3 _airVel;
 
-    private float Clearance(float tilt) => WreckShape.Clearance(Chassis,
-        Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, Core.MathUtil.Forward(FallHeading))), tilt),
-        Body.Position, Body.Psi + Body.Twist, 0.25f * Chassis.CollapseDrop * CollapseAmount, Ground);
-
     private void Solve() => MechPoseSolver.Solve(Pose, Body, Gait, Secondary, Chassis, Time, CollapseAmount, CollapseRoll, AimSteadiness, FallTilt, FallHeading);
 
     /// <summary>
@@ -351,16 +347,30 @@ public sealed class MechLocomotion
             foreach (var leg in Gait.Legs) leg.Plant = new FootPlant(Ground.OnGround(leg.Plant.Position + step), leg.Plant.Yaw);
             _slide *= System.MathF.Max(0f, 1f - 2f * Chassis.Decel * h / speed);
         }
-        if (FallDown) return;
+        if (FallDown)
+        {
+            // Lying, it still settles (the slump finishes, the arms come to hang): anything that sinks is lifted out.
+            if (WreckShape.Clearance(Pose, Ground) < -0.03f) FallTilt = System.MathF.Max(0f, FallTilt - 0.4f * h);
+            return;
+        }
         float length = System.MathF.Max(1f, Chassis.HipHeight);
         float before = FallTilt;
         FallRate += 9.81f / length * System.MathF.Sin(System.MathF.Max(FallTilt, 0f)) * h;
         FallTilt = System.MathF.Min(FallTilt + FallRate * h, 1.5f);
-        // It lands on whatever part of its hull meets the ground first (WreckShape), or flat on its side at the latest.
-        if (FallTilt < 1.5f && Clearance(FallTilt) > 0f) return;
-        // Back off to where it just touches, so it rests on the ground and not in it.
-        if (FallRate > 0f)
-            for (int i = 0; i < 6 && Clearance(FallTilt) < -0.02f && FallTilt > before; i++) FallTilt = System.MathF.Max(before, FallTilt - 0.5f * (FallTilt - before));
+        // It lands on whatever part of its body meets the ground first (WreckShape, on the pose as solved), or flat
+        // on its side at the latest.
+        Solve();
+        if (FallTilt < 1.5f && WreckShape.Clearance(Pose, Ground) > 0f) return;
+        // Back to where it just touches, so it rests on the ground and not in it.
+        float lo = before, hi = FallTilt;
+        for (int i = 0; i < 6; i++)
+        {
+            FallTilt = 0.5f * (lo + hi);
+            Solve();
+            if (WreckShape.Clearance(Pose, Ground) < 0f) hi = FallTilt;
+            else lo = FallTilt;
+        }
+        FallTilt = lo;
         WreckImpact = length * System.MathF.Abs(FallRate);
         if (!_bounced && FallRate > 1.2f)
         {
