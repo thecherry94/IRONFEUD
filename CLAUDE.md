@@ -60,6 +60,8 @@ godot --path . --headless --import # import new or changed assets (a rebuilt .gl
 dotnet test tests/                 # pure-logic unit tests (xUnit)
 # Modes: --watch=lance|1v1|2v2 (AI vs AI, default lance: one of each class per side), --play=1v1|2v2, --range (firing range),
 # --parade (every design running laps, for gait work), --lineup (every design standing in a row: silhouette check); in game F5-F11.
+# --mission=raid [--model=<chassis>] is the first mission (docs/packages/01-first-mission.md): T selects what the reticle is near,
+# E wing attacks it, Z form on me, H hold here, Y free, N wing takes the other objective. --lead=ai lets an AI fly it (watch with Tab).
 # Captures: --autopilot (range, scripted walk, aim sweeping up and down, fires 3-9 s, jumps at 2 / 7 / 12 s if the chassis has jets), --range-demo (range, scripted shooting);
 # --camera=chase|cockpit|orbit|overview; --debug shows gait and hit spheres; --light|--heavy|--assault and --sicklefoot pick the player's class and model (L / M cycle in game);
 # --select=N|name starts on mech N (Tab order) or on a unit by name (Alpha-1); --round=N picks the restart number (line-ups alternate);
@@ -68,6 +70,7 @@ dotnet test tests/                 # pure-logic unit tests (xUnit)
 godot --path . --resolution 960x540 --fixed-fps 30 --write-movie /tmp/ironfeud-cap/f.png --quit-after 600 -- --watch=2v2
 dotnet test tests/ --filter AiDuels --logger "console;verbosity=detailed"   # headless AI duel summary
 IRONFEUD_DIAG=1 IRONFEUD_AB=nothing dotnet test tests/ --filter BalanceDiag.Ab --logger "console;verbosity=detailed"   # A/B over 320 battles (see docs/combat-ai.md, "Measuring"); also Lights, LightTrace, Classes, Sight
+IRONFEUD_DIAG=1 dotnet test tests/ --filter MissionDiag.Matrix --logger "console;verbosity=detailed"   # raid: lance compositions x plans (IRONFEUD_SEEDS, IRONFEUD_LANCES=LLL,AAA,LMH); MissionDiag.Trace for one run
 # Mech models (docs/design/visual-redesign.md). MechChassis is the only source of dimensions:
 IRONFEUD_RIGEXPORT=1 dotnet test tests/ --filter RigData              # chassis -> art/rigdata/*.json (a test fails when stale)
 tools/blender.sh --background --python art/build.py -- harrow --review --export   # build, validate, review sheets (art/out/harrow/), assets/mechs/harrow.glb
@@ -88,8 +91,9 @@ src/
     Mech/           MechInput, MechChassis (classes), BodyKinematics, GaitController, LegIK, SecondaryMotion,
                     MechPoseSolver, MechLocomotion, MechSim (whole mech), AimSolver; Weapons/, Damage/
     Battle/         ArenaMap (blocks, cover, rays), BattleSim (headless battle: units, shots, damage, collision),
-                    WatchBattle (the watch modes' line-ups, shared with headless replays), Bookmark
-    AI/             AiPilot (the prototype's utility AI), Personality
+                    WatchBattle (the watch modes' line-ups, shared with headless replays), Bookmark,
+                    Structure (a building that can be shot down), RaidMission (the first mission: owns its BattleSim)
+    AI/             AiPilot (the prototype's utility AI), PilotOrder (follow, hold, attack, guard, raze), Personality
     Audio/          SynthKit (one-shot synthesis), ServoSynth (joint-speed motor whine); pure DSP, no Godot
     Campaign/       (later) the campaign sim
   Core/             Godot-side helpers: GodotConv (System.Numerics <-> Godot), ProceduralTextures
@@ -98,7 +102,8 @@ src/
   Audio/            AudioDirector (pooled 3D one-shots, sample sets in assets/audio/<set>/ override synthesis), ServoVoice
   Game/             Main (modes/sessions), Battlefield (steps + renders BattleSim), Arena (renders ArenaMap),
                     CameraRig (chase/cockpit/orbit/overview), PlayerMechController, Hud, Effects (puffs, beams, debris, wound smoke),
-                    HitMarks (scar decals on hit parts), GameInput
+                    HitMarks (scar decals on hit parts), GameInput, MissionDirector (target selection, order keys, radio),
+                    MissionOverlay (clock, markers, lance list)
   Mech/             (also) MechModelParts: attaches assets/mechs/<model>.glb parts to the rig joints, boxes as fallback
 art/                Blender side of the mech models, hidden from Godot (.gdignore): build.py, mechkit/ (rig, blockout, prims,
                     finish, validate, review, export), chassis/<name>.py, rigdata/ (generated), tests/, out/ (git-ignored)

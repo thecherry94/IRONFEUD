@@ -7,8 +7,12 @@ The one place for the current state. Updated at the end of every work package. H
 **Direction:** a playable mission before anything else. The game has systems but no loop to judge them against:
 everything so far was tuned in a symmetric 4 v 4 deathmatch, where lights have no job and bigger is better.
 
-**Package in progress:** `docs/packages/01-first-mission.md` (two-site raid, agreed 2026-12-13).
-`docs/design/class-behaviour.md` is agreed; no class AI is built from it in this package.
+**Package in progress:** `docs/packages/01-first-mission.md` (two-site raid, agreed 2026-12-13). The first
+playable version is built and **waits for Philipp to fly it** (`godot --path . -- --mission=raid`); nothing in it
+is tuned, by agreement. `docs/design/class-behaviour.md` is agreed; no class AI is built from it in this package.
+
+**Open with Philipp:** his favourite and disliked mech designs with reasons, and paint-overs on line-up captures
+(asked 2026-12-13 for the "meh" blockouts; he asked to be reminded).
 
 **Branch:** `visual-redesign` (the name is historical; it carries everything since 2026-12-11).
 
@@ -31,8 +35,11 @@ everything so far was tuned in a symmetric 4 v 4 deathmatch, where lights have n
 - **Roster:** seven chassis as blockouts with generated hit volumes (`art/chassis/ROSTER.md`): Sicklefoot and Bodkin
   (light), Bascinet and Brigandine (medium), Harrow and Pavise (heavy), Barbican (assault). Barbican and Bodkin have
   no loadout of their own. Harrow was detailed once and that look was rejected.
-- **Game modes:** firing range, AI-vs-AI watch modes, play 1v1 and 2v2, gait parade, line-up. Deathmatch only.
-- **Maps:** two small symmetric maps (No Man's Land, arena with or without hills).
+- **Game modes:** firing range, AI-vs-AI watch modes, play 1v1 and 2v2, gait parade, line-up, and the raid mission
+  (player with two lancemates under orders; `--lead=ai` to watch an AI fly it).
+- **Mission pieces:** structures that can be shot down, pilot orders (follow, hold, attack, guard, raze), target
+  selection, a mission HUD (clock, objective and lance markers, radio, calls for support).
+- **Maps:** two small symmetric maps (No Man's Land, arena with or without hills) and the raid map (1.5 x 1 km).
 - **Audio:** synthesised placeholders.
 - **Tools:** headless battles and A/B harness, bookmarks (B in a watch match), Blender build pipeline with
   `tools/refit.sh`, captures.
@@ -49,7 +56,9 @@ everything so far was tuned in a symmetric 4 v 4 deathmatch, where lights have n
 
 - Class AI for medium, heavy and assault; specialisations as a layer on top (light scout / flanker / support, ...).
 - AI pilot skill levels (Philipp: "novice, cadet, soldier, specialist, veteran, or something like that").
-- Lancemate orders. Squad tactics (2v2+ pick cover independently).
+- Squad tactics (2v2+ pick cover independently). Orders for single lancemates (now the whole wing gets each order).
+- Mission: structures do not block sight; the relief lance is told where the raiders are; an AI lancemate "free"
+  with nothing known wanders toward the map centre; a held light in the open dies quickly.
 - Falls, melee, stumble steps (capture point). Destructible cover.
 - Player instruments: zoom, radar or minimap, target readout.
 - Chassis data files (`.tres`) for editor tuning. Loadouts for Barbican and Bodkin. Chassis variants.

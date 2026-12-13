@@ -52,6 +52,35 @@ chassis. He can say whether the choice of mech changed how he had to play it, an
   the mixed lance wins clearly more often than either pure one.
 - Time the fastest and the slowest chassis need from site A to site B (sets the clock).
 
+## First playable version (2026-12-13), not tuned
+
+Built as agreed; one addition (`--lead=ai`, an AI flies the leader so a run can be watched or captured). Keys: T
+selects what the reticle is near (enemy or objective), E wing attacks it, Z form on me, H hold here, Y free, N wing
+takes the objective the leader is further from. Lancemates: Bascinet (medium) and Harrow (heavy). Guards: Pavise
+and Brigandine at A, a Bodkin at B. Clock 240 s, then a relief lance of four. Structures 450 points each.
+
+Headless, an AI in the leader's seat, 40 runs per row (noise about ±6 wins). "Together": all three to A, then B.
+"Split": the leader alone to B, the wing to A.
+
+| Lance | Plan | Won | A down | B down | Median A / B down (s) |
+|---|---|---|---|---|---|
+| Light, medium, heavy | together | 32 | 38 | 32 | 61 / 136 |
+| Light, medium, heavy | split | 30 | 34 | 30 | 78 / 134 |
+| Three lights | together | 29 | 33 | 29 | 94 / 154 |
+| Three lights | split | 4 | 6 | 8 | 194 / 158 |
+| Three assaults | together | 12 | 27 | 12 | 61 / 182 |
+| Three assaults | split | 9 | 33 | 9 | 64 / 118 |
+
+What they say:
+- It can be won and lost. Three assaults lose it (too slow to B, and caught on the way): the anti-goal holds here.
+- The mixed lance is **not** clearly ahead of three lights (32 against 29 is inside the noise). Not shown yet.
+- **The clock does nothing so far**: every win came well before 240 s, so nothing forces the lance to split, and
+  splitting gains the mixed lance nothing. This is the first thing to tune after he has flown it (a shorter clock,
+  or a stronger site A), not before.
+- A to B in a straight line at top speed: light 21 s, medium 34 s, heavy 45 s, assault 68 s (748 m).
+
+Not checked by me: flying it by hand. The order keys were checked by injecting key presses in a headless run.
+
 ## Answers (2026-12-13)
 1. Raid first, "and see how it goes".
 2. Target selection (T) and the orders above.

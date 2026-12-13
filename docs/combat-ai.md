@@ -149,6 +149,33 @@ Lights and mediums with a guided salvo inbound run flat out and weave (`Evading`
   volley inbound closes on a teammate with point defense. Only assaults carry a turret.
 - Radar sharing, spotters, umbrella and marks are switchable per team through `BattleSim.Tactics`.
 
+## Orders (`PilotOrder`, `AiPilot.Orders.cs`)
+
+A commander (the player, a mission) gives a pilot an order with `AiPilot.Give`. An order sets where the legs go
+and, for two of them, what the guns are for. Aiming, fire discipline, steering, heat and jumps stay the pilot's.
+
+| Order | Legs | Guns |
+|---|---|---|
+| Free | The pilot's own plan (everything above). | Own choice. |
+| Follow | A formation slot behind a leader (the slot swings with the leader's legs, damped). | Own choice, from the slot. |
+| Hold | A point. Under fire, or with missiles inbound, it shifts to a new spot near the point every 2-4 s, within `DodgeRadius` (light 45 m ... assault 8 m). A light with an enemy in sight never stands. | Own choice. |
+| Attack | Own plan, with that enemy as the target until it is out; then back to the order before (`Then`). The target's position comes with the order while the lance sees it. | That enemy. |
+| Guard | Own plan, kept within a leash of a point; with nothing known, it patrols inside the leash. | Own choice. |
+| Raze | To a firing position on a structure (straight there from afar). An enemy within 220 m, or one hurting it, is fought near the structure instead; hurt or hot, it looks after itself. | The structure whenever no enemy is in its sights. |
+
+Pilots under Follow, Hold, Attack or Raze are not sent to a lancemate's call for help (`PilotOrder.Releases`).
+
+## Structures and the raid (`Structure`, `RaidMission`)
+
+- A structure is a box with hit points on one side's team. The other side's shells, beams and missiles damage it;
+  it stops shots and mechs and does not block sight. Destroyed, it is rubble that mechs still walk round.
+- `RaidMission` owns its `BattleSim` (step the mission, not the battle). Map `ArenaMap.Raid`: 1500 x 1000 m, not
+  symmetric; start in the south-west, site A about 600 m off (a heavy and a medium on guard), site B about 750 m
+  beyond A (one light). A relief lance of four comes in at the north-east edge when the clock runs out and is sent
+  to the nearest raider every 5 s (it is told where they are; it does not have to find them).
+- Won: both structures down and the leader standing. Lost: the leader is out. The clock ends nothing by itself.
+- The leader is the player, or an AI flying a `RaidPlan` for headless runs (`MissionDiag`).
+
 ## Measuring
 
 - Lance report (symmetric, shows class roles): `IRONFEUD_BALANCE=1 IRONFEUD_SEEDS=40 dotnet test tests/ --filter BalanceTests --logger "console;verbosity=detailed"`.
@@ -156,6 +183,7 @@ Lights and mediums with a guided salvo inbound run flat out and weave (`Evading`
   `IRONFEUD_DIAG=1 IRONFEUD_AB=<name> dotnet test tests/ --filter BalanceDiag.Ab --logger "console;verbosity=detailed"`.
   320 battles by default, noise about ±18 wins; `IRONFEUD_AB=nothing` is the control and must come out even.
 - Traces and class numbers: `BalanceDiag.LightTrace` (`IRONFEUD_SEED`, `IRONFEUD_MAP`), `Lights`, `Classes`, `Sight`.
+- The raid headless: `MissionDiag.Matrix` (lance compositions under both plans), `MissionDiag.Trace` (one run).
 - Rules for using them are in `CLAUDE.md` ("Evidence").
 
 ## Tried and dropped (do not rebuild without a new reason)
