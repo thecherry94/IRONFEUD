@@ -1,5 +1,5 @@
 # 02: pilots that make mistakes (skill levels)
-Status: DRAFT (needs Philipp's agreement before any code)
+Status: IN PROGRESS (agreed 2026-12-13: five levels, mistakes at the barrel only, damage factor at 1.0, lancemate skill later). Built; waits for him to fly it.
 
 ## Goal
 An enemy pilot is beatable by a human, and a player's lance can win against more mechs than it has, because enemy
@@ -67,12 +67,47 @@ pilots he can outfly, and watches `--watch=lance` with one side set to cadets.
   case); 4 v 4 of soldiers should last clearly longer than today's 94 s.
 - The raid matrix again with the guards as cadets.
 
-## Questions for Philipp
-1. The five levels and their names as above, and guards as cadets, relief lance as soldiers, your wing as specialists?
-2. No rolled misses, mistakes at the barrel instead: agreed?
-3. The damage factor as an open difficulty setting, left at 1.0 until you have flown the skill levels: agreed, or do
-   you want it lower from the start (for example 0.7)?
-4. Should the same skill levels apply to your own lancemates later (a green wingman who misses), or are they
-   always good for now?
+## Answers (2026-12-13)
+1. Five levels with those names; guards cadets, relief lance soldiers, his wing specialists: yes.
+2. Mistakes at the barrel only, no rolled misses ("that is what I originally meant").
+3. Damage factor stays at 1.0 for now. 4. Skill for his own lancemates: later.
+
+## Built (2026-12-13)
+
+`PilotSkill` scales aim error, reaction time, trigger discipline, heat limit, how soon an attacker outside the
+pilot's view is noticed, how much "who is hurting me" counts, and when it breaks off. A specialist is the pilot as
+it was. The lead share exists but is held at 1 (see the finding below). Watch modes: J changes the selected
+pilot's skill, `--skill=bravo:cadet` sets a side's, bookmarks keep both. Mission: `--skill=<level>` sets the
+garrison's, `--difficulty=0.7` the damage factor on the player's mech.
+
+A medium holding its ground, firing for a minute at a medium 200 m off (6 seeds each):
+
+| Level | Standing target: hits, damage/s | Crossing at 5 m/s | Crossing at 15 m/s | First shot after |
+|---|---|---|---|---|
+| Novice | 41 %, 4.2 | 39 %, 3.9 | 7 %, 2.6 | 1.6 s |
+| Cadet | 52 %, 5.7 | 43 %, 5.0 | 3 %, 0.2 | 0.7 s |
+| Soldier | 68 %, 7.7 | 46 %, 5.3 | 4 %, 0.2 | 0.6 s |
+| Specialist | 81 %, 8.5 | 49 %, 7.0 | 5 %, 0.2 | 0.3 s |
+| Veteran | 87 %, 8.6 | 51 %, 7.7 | 5 %, 0.4 | 0.3 s |
+
+What they say:
+- On a target that stands or moves slowly, a novice does half a specialist's damage. That is the intended effect.
+- **A target crossing fast is hit by nobody** (about 5 %, 0.2 damage/s), at any level. Cause, from a trace: the
+  pilot lays every weapon on one lead, the main gun's shell flight, so its lasers and machine guns land 6-9 m
+  behind a medium crossing at 15 m/s, and the main gun itself holds fire on a fast crosser. Novices do "better"
+  there only because their sloppy trigger lets the cannon fire. This predates the package and is the reason the
+  lead share is held at 1: leading less made pilots hit more (novice 29 %, specialist 5 %).
+- **Skill does not buy numbers.** Four novices against two veterans (mediums, 40 battles): the four win 37. Four
+  cadets or four soldiers win all 40. A 4 v 4 lasts 137 s with novices against 94 s with specialists; the first
+  mech is out after 23 s either way.
+- The raid with a cadet garrison (20 runs per row, noise about ±4): mixed lance 18-19 of 20 (before: 30-32 of
+  40), three lights together 18 of 20 (before 29 of 40), three assaults 6-7 of 20 (unchanged).
+
+## Open, for Philipp
+1. **Each weapon on its own lead** (lasers at the target, shells ahead of it). It is a fault in the pilot, and with
+   it fixed the lead share becomes the most visible skill mistake (green pilots shoot where you were). It also
+   makes good pilots dangerous to anything that crosses fast, lights first, which changes balance. In or out?
+2. Beating superior numbers needs more than green pilots: the damage factor, class numbers, or the wing doing
+   more of the work. To be decided after he has flown against cadets.
 
 ## Verdict

@@ -103,6 +103,14 @@ The pilot writes only `MechInput`. It thinks every `ThinkInterval` (0.35 s) and 
 **Personality** (`Personality`: Brawler, Balanced, Sniper) sets preferred range, heat limit, aggression, reaction
 time and aim error. **Role** comes from the weight class.
 
+**Skill** (`PilotSkill`: novice, cadet, soldier, specialist, veteran) is how good the pilot is at the craft. It
+scales the aim error, the reaction time, how far off the guns may be when the trigger is pulled, the heat limit,
+how soon a hit from outside its view makes it think again, how much "who is hurting me" and "who is behind me"
+count in target choice, and the health at which it starts to pull back. Mistakes happen at the barrel: a round
+that touches its target counts in full. A specialist is the pilot without any of this. The lead share is held at 1
+for all levels (reason in `docs/packages/02-pilot-skill.md`). `BattleUnit.IncomingDamage` is separate: an open
+difficulty factor on what one mech takes, set from outside, read by no pilot.
+
 ### Roles by class
 
 | Class | Role | What it does now |
@@ -183,6 +191,8 @@ Pilots under Follow, Hold, Attack or Raze are not sent to a lancemate's call for
   `IRONFEUD_DIAG=1 IRONFEUD_AB=<name> dotnet test tests/ --filter BalanceDiag.Ab --logger "console;verbosity=detailed"`.
   320 battles by default, noise about ±18 wins; `IRONFEUD_AB=nothing` is the control and must come out even.
 - Traces and class numbers: `BalanceDiag.LightTrace` (`IRONFEUD_SEED`, `IRONFEUD_MAP`), `Lights`, `Classes`, `Sight`.
+- Skill levels: `SkillDiag.HitRates` (hit rate and damage per level on a standing and a crossing target),
+  `SkillDiag.Levels` (few good against many green; battle length per level), `SkillDiag.Baseline`.
 - The raid headless: `MissionDiag.Matrix` (lance compositions under both plans), `MissionDiag.Trace` (one run).
 - Rules for using them are in `CLAUDE.md` ("Evidence").
 

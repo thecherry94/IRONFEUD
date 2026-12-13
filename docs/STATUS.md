@@ -11,9 +11,10 @@ everything so far was tuned in a symmetric 4 v 4 deathmatch, where lights have n
 playable version is built and **waits for Philipp to fly it** (`godot --path . -- --mission=raid`); nothing in it
 is tuned, by agreement. `docs/design/class-behaviour.md` is agreed; no class AI is built from it in this package.
 
-**Next, waiting for his redline:** `docs/packages/02-pilot-skill.md` (DRAFT): pilots with skill levels that make
-visible mistakes, and an open difficulty factor on damage to the player. From his first flights: "hits too soft",
-and the player must be able to beat superior numbers.
+**Also in progress:** `docs/packages/02-pilot-skill.md` (agreed 2026-12-13): pilots with five skill levels that
+make their mistakes at the barrel, and an open difficulty factor on damage to the player (at 1.0). Built; **waits
+for Philipp to fly the raid against the cadet garrison** and to answer the two open points in the package (each
+weapon on its own lead; what else the player needs against superior numbers).
 
 **Parked from the same flights:** class numbers (lights have half the hit points of every other class; medium,
 heavy and assault are nearly level), hit feedback for the player, the reticles' wander while running.
@@ -37,7 +38,8 @@ heavy and assault are nearly level), hit feedback for the player, the reticles' 
 - **Combat:** four weight classes at genre speeds, about fifteen weapons on hardpoints with ammunition, weapon groups,
   heat with shutdown, stability and stagger, eight damage sections with armour over structure, facing, sensors with
   scans, marks and ECM, missiles and point defense (`docs/combat-ai.md`).
-- **AI:** utility pilots on the player's `MechInput`, a lance coordinator, target focus, a plan for lights. Medium,
+- **AI:** utility pilots on the player's `MechInput`, a lance coordinator, target focus, a plan for lights, five
+  skill levels (novice to veteran). Medium,
   heavy and assault have no class AI of their own yet.
 - **Roster:** seven chassis as blockouts with generated hit volumes (`art/chassis/ROSTER.md`): Sicklefoot and Bodkin
   (light), Bascinet and Brigandine (medium), Harrow and Pavise (heavy), Barbican (assault). Barbican and Bodkin have
@@ -55,14 +57,15 @@ heavy and assault are nearly level), hit feedback for the player, the reticles' 
 
 - Lights land few kills and their rear damage stays under 10 %; what their distraction is worth to a lance is unmeasured.
 - Heavies and assaults lead kills in lance battles.
-- The AI out-shoots a human player; pilot skill levels do not exist.
+- Pilots lay all weapons on the main gun's lead: a target crossing fast is hit by almost nothing (about 5 %).
+- Skill does not offset numbers: four novices beat two veterans 37 of 40.
 - Round first, the leg-rear goal and loiter are in the AI on thin evidence (the 320-battle re-check was not finished).
 - The motion check fails on six of the seven blockouts, so they export with `--blockout`.
 
 ## Parked (ideas and open items; none is in a package)
 
 - Class AI for medium, heavy and assault; specialisations as a layer on top (light scout / flanker / support, ...).
-- AI pilot skill levels (Philipp: "novice, cadet, soldier, specialist, veteran, or something like that").
+- Skill levels for the player's own lancemates (he said: later).
 - Squad tactics (2v2+ pick cover independently). Orders for single lancemates (now the whole wing gets each order).
 - Mission: structures do not block sight; the relief lance is told where the raiders are; an AI lancemate "free"
   with nothing known wanders toward the map centre; a held light in the open dies quickly.

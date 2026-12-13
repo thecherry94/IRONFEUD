@@ -62,6 +62,8 @@ dotnet test tests/                 # pure-logic unit tests (xUnit)
 # --parade (every design running laps, for gait work), --lineup (every design standing in a row: silhouette check); in game F5-F11.
 # --mission=raid [--model=<chassis>] is the first mission (docs/packages/01-first-mission.md): T selects what the reticle is near,
 # E wing attacks it, Z form on me, H hold here, Y free, N wing takes the other objective. --lead=ai lets an AI fly it (watch with Tab).
+# Pilot skill (novice|cadet|soldier|specialist|veteran): --skill=bravo:cadet sets a side of a watch match (J cycles the selected pilot's),
+# --skill=cadet every AI pilot there, or the garrison in the mission (cadets by default); --difficulty=0.7 scales damage to the player's mech in the mission.
 # Captures: --autopilot (range, scripted walk, aim sweeping up and down, fires 3-9 s, jumps at 2 / 7 / 12 s if the chassis has jets), --range-demo (range, scripted shooting);
 # --camera=chase|cockpit|orbit|overview; --debug shows gait and hit spheres; --light|--heavy|--assault and --sicklefoot pick the player's class and model (L / M cycle in game);
 # --select=N|name starts on mech N (Tab order) or on a unit by name (Alpha-1); --round=N picks the restart number (line-ups alternate);
@@ -93,7 +95,8 @@ src/
     Battle/         ArenaMap (blocks, cover, rays), BattleSim (headless battle: units, shots, damage, collision),
                     WatchBattle (the watch modes' line-ups, shared with headless replays), Bookmark,
                     Structure (a building that can be shot down), RaidMission (the first mission: owns its BattleSim)
-    AI/             AiPilot (the prototype's utility AI), PilotOrder (follow, hold, attack, guard, raze), Personality
+    AI/             AiPilot (the prototype's utility AI), PilotOrder (follow, hold, attack, guard, raze), Personality,
+                    PilotSkill (novice to veteran: mistakes at the barrel)
     Audio/          SynthKit (one-shot synthesis), ServoSynth (joint-speed motor whine); pure DSP, no Godot
     Campaign/       (later) the campaign sim
   Core/             Godot-side helpers: GodotConv (System.Numerics <-> Godot), ProceduralTextures
