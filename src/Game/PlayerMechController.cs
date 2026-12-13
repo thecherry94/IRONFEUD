@@ -27,7 +27,8 @@ public partial class PlayerMechController : Node
     /// <summary>The pilot's aim: world yaw (+ = left) and pitch (+ = up), radians; NaN until the first tick.</summary>
     private float _aimYaw = float.NaN, _aimPitch;
 
-    /// <summary>Distance to the aim point, smoothed (a ray sliding off a mech onto far ground doesn't snap the guns).</summary>
+    /// <summary>Distance to the aim point: what the aim ray reaches, steadied (see <see cref="ConvergenceTracker"/>).</summary>
+    private readonly ConvergenceTracker _convergence = new();
     private float _aimDistance = 200f;
 
     private const float MouseRadPerPixel = 0.0022f;
@@ -147,7 +148,7 @@ public partial class PlayerMechController : Node
         Vector3 origin = pose.AimOrigin.ToGodot();
         Vector3 eye = FlyingView && Camera != null ? Camera.GlobalPosition : origin, dir = AimDirection;
         var aim = AimHit = Cast(eye, dir);
-        _aimDistance = Mathf.Lerp(_aimDistance, aim.Distance, 1f - Mathf.Exp(-8f * h));
+        _aimDistance = _convergence.Step(aim.Distance, HeldRange(eye, dir), h);
         Vector3 aimPoint = eye + dir * _aimDistance, toAim = aimPoint - origin;
         PilotAimPoint = aimPoint;
         float convergence = Mathf.Clamp(toAim.Length(), MinConvergence, MaxConvergence);
@@ -180,6 +181,23 @@ public partial class PlayerMechController : Node
         }
         else if ((_lockSeen += h) > 2f) _lockCandidate = null;
         Mech.Unit.LockCandidate = _lockCandidate?.Unit;
+    }
+
+    /// <summary>Range of the nearest live enemy close enough to the aim ray to hold the guns' convergence, or 0.</summary>
+    private float HeldRange(Vector3 eye, Vector3 dir)
+    {
+        if (Battlefield == null || Mech == null) return 0f;
+        float best = 0f;
+        foreach (var m in Battlefield.Mechs)
+        {
+            if (m.Unit.Team == Mech.Unit.Team || m.Sim.IsOut) continue;
+            var torso = m.Unit.Volume(Logic.Mech.Damage.MechSection.Torso);
+            Vector3 to = torso.Center.ToGodot() - eye;
+            float d = to.Length();
+            if (d > MaxConvergence || !ConvergenceTracker.Holds(dir.AngleTo(to), d, torso.Radius)) continue;
+            if (best <= 0f || d < best) best = d;
+        }
+        return best;
     }
 
     private static Vector3 Dir(float yaw, float pitch) =>
