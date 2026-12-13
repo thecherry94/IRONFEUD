@@ -81,6 +81,16 @@ What they say:
 
 Not checked by me: flying it by hand. The order keys were checked by injecting key presses in a headless run.
 
+## Played by Philipp (2026-12-13), first notes
+
+- Camera far too shaky: measured and fixed the same day (steady chase view; the cockpit view was broken for all
+  modelled chassis and now works, carrying 60 % of the stride).
+- Aiming erratic: the guns' convergence jumped with the aim ray's reach over rough ground; fixed
+  (`ConvergenceTracker`). Open: the reticles' 0.2-0.5 degree wander while running (gun stabilisation).
+- "Light mechs are way too weak", meaning **hits too soft**: many hits, little visible effect. Led to the draft
+  `02-pilot-skill.md`; class numbers and hit feedback are parked as their own packages.
+- No verdict yet on the question the package asks (did the chassis change how he had to play).
+
 ## Answers (2026-12-13)
 1. Raid first, "and see how it goes".
 2. Target selection (T) and the orders above.

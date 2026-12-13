@@ -11,6 +11,13 @@ everything so far was tuned in a symmetric 4 v 4 deathmatch, where lights have n
 playable version is built and **waits for Philipp to fly it** (`godot --path . -- --mission=raid`); nothing in it
 is tuned, by agreement. `docs/design/class-behaviour.md` is agreed; no class AI is built from it in this package.
 
+**Next, waiting for his redline:** `docs/packages/02-pilot-skill.md` (DRAFT): pilots with skill levels that make
+visible mistakes, and an open difficulty factor on damage to the player. From his first flights: "hits too soft",
+and the player must be able to beat superior numbers.
+
+**Parked from the same flights:** class numbers (lights have half the hit points of every other class; medium,
+heavy and assault are nearly level), hit feedback for the player, the reticles' wander while running.
+
 **Open with Philipp:** his favourite and disliked mech designs with reasons, and paint-overs on line-up captures
 (asked 2026-12-13 for the "meh" blockouts; he asked to be reminded).
 
