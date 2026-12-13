@@ -7,9 +7,8 @@ The one place for the current state. Updated at the end of every work package. H
 **Direction:** a playable mission before anything else. The game has systems but no loop to judge them against:
 everything so far was tuned in a symmetric 4 v 4 deathmatch, where lights have no job and bigger is better.
 
-**Package in progress:** none started. Two drafts wait for Philipp's redline:
-1. `docs/design/class-behaviour.md` (DRAFT): what each weight class should visibly do.
-2. `docs/packages/01-first-mission.md` (DRAFT): the first mission, and what he plays at the end of it.
+**Package in progress:** `docs/packages/01-first-mission.md` (two-site raid, agreed 2026-12-13).
+`docs/design/class-behaviour.md` is agreed; no class AI is built from it in this package.
 
 **Branch:** `visual-redesign` (the name is historical; it carries everything since 2026-12-11).
 

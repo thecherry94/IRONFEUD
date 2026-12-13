@@ -1,5 +1,5 @@
 # 01: first mission (two-site raid)
-Status: DRAFT (needs Philipp's agreement before any code)
+Status: IN PROGRESS (agreed 2026-12-13 with his changes: target selection, four orders, call notices, a light first)
 
 ## Goal
 One mission Philipp plays from the cockpit with two AI lancemates: destroy two targets that lie far apart before
@@ -20,10 +20,14 @@ playing instead of by guessing.
   alive. Lose: player out, or the clock runs out with a target standing and the reinforcements win the fight.
 - Defenders: a guard at each site that stays near it and reacts to what it sees (new: a guard order on the existing
   pilot). Site A heavy guard, site B light guard.
-- The player's lance: the player's chassis by flag (`--model`), two lancemates from a fixed list.
-- Three orders for lancemates, on keys: follow me, attack my target, go to the other site. The lance AI already
-  accepts a focus target; the other two are new destinations for the existing pilot.
-- HUD: objective markers with distance, the clock, order feedback.
+- The player's lance: the player's chassis by flag (`--model`, a light by default: he flies a light first), two
+  lancemates from a fixed list.
+- Target selection: look at or near an enemy and press T; the selected enemy is marked on the HUD.
+- Orders for lancemates, on keys (his list): **form on me** (follow in formation), **attack my target**, **hold this
+  position** (in formation; they still shift about to dodge fire, the lighter the more), **free** (back to their
+  own judgement). Added by me: **go to the other objective**, because the mission is built on splitting the lance.
+- HUD: objective markers with distance, the clock, the selected target, order feedback, and a notice when a
+  lancemate calls for help (who and where).
 - A headless run of the same mission (AI in the player's seat) over a few lance compositions, to see that it can be
   won and lost.
 
@@ -48,11 +52,9 @@ chassis. He can say whether the choice of mech changed how he had to play it, an
   the mixed lance wins clearly more often than either pure one.
 - Time the fastest and the slowest chassis need from site A to site B (sets the clock).
 
-## Questions for Philipp
-1. Two-site raid as the first mission, or would you rather start with recon (find and scan, fighting optional) or
-   a defence (hold a point against waves)?
-2. Lancemates with three simple orders in this package, or no orders at first (they follow and fight) to get to a
-   playable mission sooner?
-3. Which chassis do you want to fly first? The mission is tuned around that one first.
+## Answers (2026-12-13)
+1. Raid first, "and see how it goes".
+2. Target selection (T) and the orders above.
+3. He flies a light; he wants to be told when a lancemate calls for help.
 
 ## Verdict

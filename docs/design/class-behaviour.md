@@ -1,7 +1,7 @@
 # What each weight class does in a fight
 
-Status: **DRAFT for Philipp's redline (2026-12-13).** Nothing here is agreed except the sentences marked as his.
-Strike, change or add; the class AI is built against the agreed version, one class per package.
+Status: **AGREED 2026-12-13** with Philipp's redline worked in (medium variants, heavy against a light). The class
+AI is built against this, one class per package. He adds to it when he finds something missing.
 
 The rule for all four: a player watching for thirty seconds can say which class it is from what it *does*, with
 the models swapped for boxes. Specialisations (scout, flanker, support, ...) come later as a lighter layer: the class
@@ -28,6 +28,9 @@ slow down from aggressive direction changes or run straight into the enemy.
   gets behind the assault it turns up there within seconds; when an enemy is stripped it closes for the kill.
 - **Never:** holds a line against a heavy or an assault; sits in cover cooling while its ward is being shot in the
   back; stands in the open for three enemies to focus.
+- **Variants (his redline):** the reactive medium is the base. A medium can also be a *second line fighter* that
+  simply moves more, and a pilot may change between the two during a fight depending on the situation (no ward left
+  to cover: fight in the line; a call comes in: go). How much of each depends on where it sits in its weight class.
 - **Numbers:** seconds from a support call to its first shot at the attacker; share of its damage on targets
   already damaged (finishing) or on lights near its ward; deaths while three enemies are on it (now about half).
 
@@ -36,9 +39,10 @@ slow down from aggressive direction changes or run straight into the enemy.
 - **Job:** the lance's base of fire. Where it stands is where the front is; it decides what ground the enemy
   cannot cross.
 - **You see:** it picks a position with a field of fire and a covered flank, holds it and fires steadily; it moves
-  the line forward or back deliberately, as a lance, not on its own; a light on its back makes it call for help and
-  keep shooting what is in front.
-- **Never:** chases; turns its back on the main threat to swat at a light for long; advances alone.
+  the line forward or back deliberately, as a lance, not on its own; a light on its back makes it call for help,
+  and it also deals with the light itself (his redline): it turns on it and shoots, more so the fewer other threats
+  it has, and fully when it is alone.
+- **Never:** chases; turns its back on a bigger threat to swat at a light; advances alone.
 - **Numbers:** share of time its guns have a target in sight and reach (now ~40-50 %, the main thing to raise);
   damage per minute while in position; how often it changes position per minute (low).
 
@@ -57,10 +61,11 @@ His words: slow, sluggish and extremely heavy with a fuckton of firepower.
   all teammates alive (now half: the lance is not covering it); time for the lance to reach a second objective with
   and without it (the cost that keeps it from being the only answer).
 
-## Questions for Philipp
+## Answers (2026-12-13)
 
-1. Is the medium right as the *reactive* class (reserve, escort, finisher), or do you see it as a second line
-   fighter that simply moves more?
-2. Should a heavy ever turn its legs to deal with a light, or is "calls for help and keeps firing forward" the
-   behaviour you want to see?
-3. Anything a class does in the games you like that is missing here?
+1. The medium as the reactive class: yes, with the second line fighter as a variant and switching by situation.
+2. A heavy deals with a light itself, especially alone, and still calls for backup.
+3. Nothing missing yet.
+
+Rear armour (he asked): only the three torso sections have a rear plate (55 % front, 15 % rear, 30 % structure);
+arms, legs and cockpit have one plate. That is what he wants; nothing to change.
