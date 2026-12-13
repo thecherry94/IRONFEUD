@@ -16,6 +16,9 @@ make their mistakes at the barrel, and an open difficulty factor on damage to th
 for Philipp to fly the raid against the cadet garrison** and to answer the two open points in the package (each
 weapon on its own lead; what else the player needs against superior numbers).
 
+**Draft, waiting for his redline:** `docs/packages/03-deaths-and-debris.md`: mechs that topple in the direction of
+the kill, wreckage that tears instead of popping off as blocks (his screenshots, 2026-12-13).
+
 **Parked from the same flights:** class numbers (lights have half the hit points of every other class; medium,
 heavy and assault are nearly level), hit feedback for the player, the reticles' wander while running.
 
