@@ -20,6 +20,8 @@ public static class GameInput
         ("cam_chase", Key.Key1), ("cam_cockpit", Key.Key2), ("cam_orbit", Key.Key3), ("cam_overview", Key.Key4), ("cam_cycle", Key.V),
         ("select_next", Key.Tab), ("cycle_personality", Key.K), ("bookmark", Key.B),
         ("debug_draw", Key.F3), ("ai_overlay", Key.F4),
+        // Mission: pick a target, orders to the lancemates
+        ("target_select", Key.T), ("order_attack", Key.E), ("order_form", Key.Z), ("order_hold", Key.H), ("order_free", Key.Y), ("order_objective", Key.N),
         // Session
         ("pause", Key.P), ("slow_motion", Key.O), ("restart", Key.R), ("cycle_chassis", Key.L), ("cycle_model", Key.M), ("toggle_terrain", Key.T),
         ("mode_range", Key.F5), ("mode_watch_1v1", Key.F6), ("mode_watch_2v2", Key.F7), ("mode_watch_lance", Key.F8),

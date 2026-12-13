@@ -12,7 +12,7 @@ using Vec3 = System.Numerics.Vector3;
 
 namespace IronFeud.Game;
 
-public enum GameMode { Range, Watch1v1, Watch2v2, WatchLance, Play1v1, Play2v2, Parade, Lineup }
+public enum GameMode { Range, Watch1v1, Watch2v2, WatchLance, Play1v1, Play2v2, Parade, Lineup, Mission }
 
 /// <summary>Battle maps for the watch and play modes (T cycles). The parade uses open ground, hilly unless Flat.</summary>
 public enum MapKind { NoMansLand, Hills, Flat }
@@ -38,6 +38,9 @@ public partial class Main : Node3D
     private const string PlayHelp =
         "W/S throttle (holds) · X stop · A/D turn legs · mouse twist & aim · arrows fine twist/aim · C center torso · Space jump jets · LMB/RMB/MMB or 1-6 weapon groups · [ ] pick weapon · Shift+N in/out of group N · Ctrl+N chain/alpha\n" +
         "V camera · Tab inspect · F3 gait debug · F4 AI overlay · L next class · M next model · R restart · T next map (no man's land / hills / flat) · P pause · O slow-mo · Esc mouse · hold the reticle on a target to lock arc missiles\n" + ModeKeys;
+    private const string MissionHelp =
+        "W/S throttle · X stop · A/D turn legs · mouse aim · C center torso · Space jets · LMB/RMB/MMB or 1-6 fire · V camera · P pause · R restart · M next chassis\n" +
+        "T select the enemy or objective at the reticle · E wing attacks it · Z form on me · H hold here · Y free · N wing takes the other objective";
     private const string WatchHelp =
         "Tab next mech · B bookmark this moment · K change its personality · 1 chase · 2 cockpit · 3 orbit · 4 overview (drag / wheel) · F3 gait debug · F4 AI overlay · R restart · T next map (no man's land / hills / flat) · P pause · O slow-mo\n" + ModeKeys;
     private const string ParadeHelp =
@@ -66,6 +69,8 @@ public partial class Main : Node3D
     private AiDebugDraw _aiDraw = null!;
     private GaitDebugDraw _gait = null!;
     private MechNode? _player, _selected;
+    private RaidMission? _mission;
+    private bool _modelChosen, _aiLead;
     private double _clock, _restartAt = -1;
     private int _selectAtStart = -1;
 
@@ -106,6 +111,8 @@ public partial class Main : Node3D
                 case "--play=2v2": _mode = GameMode.Play2v2; break;
                 case "--parade": _mode = GameMode.Parade; break;
                 case "--lineup": _mode = GameMode.Lineup; break;
+                case "--mission=raid": _mode = GameMode.Mission; break;
+                case "--lead=ai": _aiLead = true; break; // an AI flies the leader's mech (captures of a mission)
                 case "--light": _playerClass = ChassisClass.Light; break;
                 case "--heavy": _playerClass = ChassisClass.Heavy; break;
                 case "--assault": _playerClass = ChassisClass.Assault; break;
@@ -131,6 +138,7 @@ public partial class Main : Node3D
             {
                 _playerModel = chosen;
                 _playerClass = MechChassis.NativeClass(chosen);
+                _modelChosen = true;
             }
             // --strip=ArmLeft,TorsoRight,...: every mech starts with these sections destroyed (damage looks, captures).
             if (arg.StartsWith("--strip="))
@@ -144,6 +152,8 @@ public partial class Main : Node3D
                 && float.TryParse(o[2], System.Globalization.CultureInfo.InvariantCulture, out float ra))
                 _orbit = (th, ph, ra);
         }
+        // He flies a light first (package 01): the mission starts in one unless a chassis was asked for.
+        if (_mode == GameMode.Mission && !_modelChosen) _playerModel = MechModel.Sicklefoot;
         StartSession(_mode);
     }
 
@@ -161,7 +171,14 @@ public partial class Main : Node3D
         AddChild(_session);
 
         BattleSim battle;
-        if (mode == GameMode.Range)
+        _mission = null;
+        if (mode == GameMode.Mission)
+        {
+            // The player's chassis in its own class, with a medium and a heavy on its wing.
+            _mission = new RaidMission(ArenaSeed, new[] { _playerModel, MechModel.Bascinet, MechModel.Harrow }, _aiLead ? Personality.Balanced : null);
+            battle = _mission.Battle;
+        }
+        else if (mode == GameMode.Range)
         {
             var map = ArenaMap.Scatter(1337, 160f, 150, (-45f, -170f, 45f, -5f));
             battle = new BattleSim(map, _round) { TrackOutcome = false };
@@ -201,13 +218,14 @@ public partial class Main : Node3D
 
         var effects = new Effects { Name = "Effects" };
         var audio = new AudioDirector { Name = "Audio" };
-        _battlefield = new Battlefield { Name = "Battlefield", Effects = effects, Audio = audio };
+        _battlefield = new Battlefield { Name = "Battlefield", Effects = effects, Audio = audio, Mission = _mission };
         effects.Battlefield = _battlefield;
         _session.AddChild(effects);
         _session.AddChild(audio);
         _session.AddChild(_battlefield);
         _battlefield.Begin(battle, teamColors: mode != GameMode.Range);
-        _player = mode is GameMode.Range or GameMode.Play1v1 or GameMode.Play2v2 ? _battlefield.Mechs[0] : null;
+        // With an AI in the leader's seat the mission is watched like a watch match (Tab, cameras), not flown.
+        _player = mode is GameMode.Range or GameMode.Play1v1 or GameMode.Play2v2 || mode == GameMode.Mission && !_aiLead ? _battlefield.Mechs[0] : null;
 
         _camera = new CameraRig { Name = "Camera", Mechs = _battlefield.Mechs };
         _session.AddChild(_camera);
@@ -247,7 +265,17 @@ public partial class Main : Node3D
         _session.AddChild(_gait);
         _aiDraw = new AiDebugDraw { Name = "AiDebug", Battle = battle, Player = _player, ShowAi = _aiOverlay && Watching };
         _session.AddChild(_aiDraw);
-        _hud = new Hud { Name = "Hud", Mech = _player, Camera = _camera, Pilot = pilot, Battlefield = _battlefield, HelpText = mode == GameMode.Parade ? ParadeHelp : Watching ? WatchHelp : PlayHelp };
+        _hud = new Hud
+        {
+            Name = "Hud", Mech = _player, Camera = _camera, Pilot = pilot, Battlefield = _battlefield,
+            HelpText = mode == GameMode.Mission && pilot != null ? MissionHelp : mode == GameMode.Parade ? ParadeHelp : Watching ? WatchHelp : PlayHelp,
+        };
+        if (_mission != null && pilot != null)
+        {
+            var director = new MissionDirector { Name = "Mission", Mission = _mission, Pilot = pilot!, Camera = _camera, Hud = _hud };
+            _hud.Director = director;
+            _session.AddChild(director);
+        }
         _session.AddChild(_hud);
         _panel = new AiPanel { Name = "AiPanel", Battle = battle, Visible = _aiOverlay && Watching };
         _session.AddChild(_panel);
@@ -363,12 +391,12 @@ public partial class Main : Node3D
         else if (e.IsAction("pause")) GetTree().Paused = !GetTree().Paused;
         else if (e.IsAction("slow_motion")) Engine.TimeScale = Engine.TimeScale < 1.0 ? 1.0 : 0.25;
         else if (e.IsAction("restart")) StartSession(_mode);
-        else if (e.IsAction("cycle_chassis"))
+        else if (e.IsAction("cycle_chassis") && _mode != GameMode.Mission)
         {
             _playerClass = (ChassisClass)(((int)_playerClass + 1) % System.Enum.GetValues<ChassisClass>().Length);
             if (_player != null) StartSession(_mode);
         }
-        else if (e.IsAction("toggle_terrain"))
+        else if (e.IsAction("toggle_terrain") && _mode != GameMode.Mission)
         {
             _map = (MapKind)(((int)_map + 1) % System.Enum.GetValues<MapKind>().Length);
             if (_mode != GameMode.Range) StartSession(_mode);

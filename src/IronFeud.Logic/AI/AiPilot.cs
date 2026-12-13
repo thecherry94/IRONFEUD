@@ -326,6 +326,7 @@ public sealed partial class AiPilot
         _lastThink = _now;
 
         Perceive(b, me);
+        FollowOrder(b, me);
         UpdateHelp(me, dtThink);
         SelectTarget(b, me);
 
@@ -374,7 +375,7 @@ public sealed partial class AiPilot
 
         // Skirmishers don't reverse on a timer: coming about costs a light its speed (measured: 19 reversals a minute,
         // below half speed 49 % of a fight, 74 % of its damage taken there). Their circle turns only when the way
-        // round pays for it (PlanDestination).
+        // round pays for it (SkirmishDestination).
         if (_now > _orbitUntil && Role != AiRole.Skirmisher)
         {
             _orbit = -_orbit;
@@ -387,7 +388,7 @@ public sealed partial class AiPilot
         else if (!atSpot) _settled = false;
         if (Role == AiRole.Flex && _settled && _now - _settledAt > _holdFor) _relocate = true;
 
-        Destination = PlanDestination(b, me, k);
+        Destination = OrderedDestination(b, me, k) ?? PlanFree(b, me, k);
         DesiredHeading = Steer(b, me, Destination);
         bool evading = Role is AiRole.Skirmisher or AiRole.Flex && b.IncomingGuided(me) > 0;
         if (evading && !Evading) Note($"evading {b.IncomingGuided(me)} missiles");
@@ -623,13 +624,16 @@ public sealed partial class AiPilot
         // (focus fire is what wins a lance fight).
         if (best != Target && best != focus && Target is { IsOut: false } t && held > float.NegativeInfinity && bestScore < held + TargetMargin
             && Contacts.TryGetValue(t, out var tk) && _now - tk.LastSeen < SightGrace && (reach <= 0f || MathUtil.PlanarDistance(me.Position, tk.Position) <= reach)) best = Target;
+        // Ordered onto a target: that one, while anything is known of it.
+        bool ordered = Order.Kind == OrderKind.Attack && Order.Target is { IsOut: false } wanted && Contacts.TryGetValue(wanted, out var wk) && _now - wk.LastSeen <= ContactMemory;
+        if (ordered) best = Order.Target;
         // The guns don't wait for a primary target that is behind a block: they take what is in sight and in reach.
         FireTarget = TargetMargin > 0f && best != null && shot != best && Contacts.TryGetValue(best, out var bk)
                      && (!bk.Visible || reach > 0f && MathUtil.PlanarDistance(me.Position, bk.Position) > reach) ? shot : null;
         if (threat != Threat && threat != null) Note($"{threat.Name} threatens {Ward?.Name}");
         Threat = threat;
         if (best == Target) return;
-        string reason = Target == null ? "first target" : Target.IsOut ? "target down" : best == null ? "nothing known"
+        string reason = ordered ? "ordered" : Target == null ? "first target" : Target.IsOut ? "target down" : best == null ? "nothing known"
             : !Contacts.TryGetValue(Target, out var was) || _now - was.LastSeen > ContactMemory ? "target forgotten"
             : _now - was.LastSeen >= SightGrace ? "target out of sight" : reach > 0f && MathUtil.PlanarDistance(me.Position, was.Position) > reach ? "target out of reach"
             : best == focus ? "lance's call" : "clearly better";
@@ -886,7 +890,7 @@ public sealed partial class AiPilot
         return (1f - d / ThreatRange) * 0.5f + 0.5f * rear + (e.Chassis.Class == ChassisClass.Light ? 0.15f : 0f);
     }
 
-    private Vector3 PlanDestination(BattleSim b, BattleUnit me, Contact? k)
+    private Vector3 PlanFree(BattleSim b, BattleUnit me, Contact? k)
     {
         // On call: an escort fights freely (sweeping forward, focus-firing) until something threatens its ward, then
         // breaks off to intercept. A permanent leash cost more than it saved once the guns were stabilised: the ward
@@ -1366,6 +1370,12 @@ public sealed partial class AiPilot
         k = aim != null && Contacts.TryGetValue(aim, out var ak) ? ak : null;
         bool wasHolding = HoldingFire;
         TwistingAway = HoldingFire = false;
+        // Sent to shoot a structure down: the guns are on it whenever no enemy is in their sights.
+        if ((k == null || !k.Visible) && _siege is { Visible: true })
+        {
+            k = _siege;
+            aim = null;
+        }
         if (k == null)
         {
             // Scan with the torso.
@@ -1483,7 +1493,7 @@ public sealed partial class AiPilot
     private uint GuidedFire(BattleUnit me, float d)
     {
         var weapons = me.Sim.Weapons;
-        if (me.Locked == null || me.Locked != Target) return 0u;
+        if (me.Locked == null || me.Locked != Target || me.LockCandidate == null) return 0u;
         uint mask = 0u;
         for (int i = 0; i < weapons.Mounts.Count; i++)
         {

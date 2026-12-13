@@ -17,6 +17,9 @@ public partial class Hud : CanvasLayer
     public PlayerMechController? Pilot;
     public Battlefield? Battlefield;
 
+    /// <summary>Set in a mission: adds the clock, objective and lance markers, the selected target and the radio.</summary>
+    public MissionDirector? Director;
+
     private Label _stat = null!, _target = null!, _feed = null!, _banner = null!, _bannerSub = null!;
     private ColorRect _heatBar = null!, _heatBack = null!;
     private ColorRect _jetBack = null!, _jetBar = null!;
@@ -154,6 +157,7 @@ public partial class Hud : CanvasLayer
         AddChild(_weapons);
 
         if (Battlefield != null) Battlefield.Damaged += OnDamaged;
+        if (Director != null) AddChild(new MissionOverlay { Director = Director, Camera = Camera!, Mech = Mech! });
     }
 
     private Label NewLabel(Vector2 pos)
@@ -266,6 +270,8 @@ public partial class Hud : CanvasLayer
             string marked = Battlefield?.Battle.Marked(self.Team, hit.Mech.Unit) == true ? " · MARKED" : "";
             _target.Text = $"{hit.Mech.Name} · {hit.Distance:0} m · on {SectionNames[hit.Section].ToUpperInvariant()}{status}{marked}\n{internals}";
         }
+        else if (hit.Structure is { } building)
+            _target.Text = $"{building.Name} · {hit.Distance:0} m · {(building.Destroyed ? "DESTROYED" : $"{Mathf.CeilToInt(100f * building.Hp / building.MaxHp)}%")}";
         else _target.Text = "";
     }
 

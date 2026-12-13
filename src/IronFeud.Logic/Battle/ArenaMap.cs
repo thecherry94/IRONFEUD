@@ -81,6 +81,11 @@ public sealed class ArenaMap : IGround
     /// <summary>Playable radius around the origin (AI destinations stay inside); 0 = unbounded.</summary>
     public float Radius;
 
+    /// <summary>
+    /// Playable half-size (x, z) of a rectangular map around the origin, used instead of <see cref="Radius"/> when set.
+    /// </summary>
+    public Vector2 HalfSize;
+
     /// <summary>Look of the map, for the renderer.</summary>
     public ArenaTheme Theme;
 
@@ -116,6 +121,66 @@ public sealed class ArenaMap : IGround
             if (ok) map.Blocks.Add(b);
         }
         map.MirrorThroughCentre();
+        map.BuildCover();
+        return map;
+    }
+
+    /// <summary>Where things are on the raid map: the player's start, the two sites, and where reinforcements come in.</summary>
+    public static readonly Vector3 RaidStart = new(-610f, 0f, 340f), RaidSiteA = new(-130f, 0f, -40f), RaidSiteB = new(560f, 0f, 250f),
+        RaidEntry = new(430f, 0f, -430f);
+
+    /// <summary>
+    /// The raid mission's ground: 1500 x 1000 m of rolling country with mounds, ridges and scattered ruins, not
+    /// symmetric. The start is in the south-west corner, site A about 600 m from it near the middle, site B in the
+    /// east about 760 m beyond A; a cluster of ruins stands round each site. 4 m grid.
+    /// </summary>
+    public static ArenaMap Raid(uint seed)
+    {
+        var half = new Vector2(750f, 500f);
+        var map = new ArenaMap { HalfSize = half };
+        uint s = seed * 2654435761u + 91u;
+        var rng = new DeterministicRng(s);
+        var f = HeightField.Create(800f, 4f).AddNoise(s, 8f, 220f).AddNoise(s ^ 0x5f3759dfu, 4f, 90f, 2, ridged: true);
+        for (int i = 0; i < 26; i++)
+            f.AddMound(rng.Range(-0.95f, 0.95f) * half.X, rng.Range(-0.95f, 0.95f) * half.Y, rng.Range(28f, 55f), rng.Range(8f, 17f), rng.Range(0.6f, 0.9f));
+        for (int i = 0; i < 7; i++)
+        {
+            var from = new Vector2(rng.Range(-0.85f, 0.85f) * half.X, rng.Range(-0.85f, 0.85f) * half.Y);
+            float a = rng.Range(0f, MathF.Tau), len = rng.Range(90f, 180f);
+            f.AddRidge(from, from + new Vector2(MathF.Cos(a), MathF.Sin(a)) * len, rng.Range(18f, 26f), rng.Range(8f, 13f), 0.8f);
+        }
+        var sites = new[] { RaidSiteA, RaidSiteB };
+        f.Flatten(RaidStart.X, RaidStart.Z, 45f).Flatten(RaidEntry.X, RaidEntry.Z, 45f);
+        foreach (var site in sites) f.Flatten(site.X, site.Z, 40f);
+        map.Terrain = f.Fade(760f);
+
+        bool Free(float x, float z, float w, float d, float gap)
+        {
+            foreach (var o in map.Blocks)
+                if (x + w / 2f + gap > o.Min.X && x - w / 2f - gap < o.Max.X && z + d / 2f + gap > o.Min.Z && z - d / 2f - gap < o.Max.Z) return false;
+            return true;
+        }
+        // Ruins round each site (cover for attackers and guards alike), none within 45 m of the objective itself.
+        foreach (var site in sites)
+            for (int n = 0, tries = 0; n < 9 && tries < 400; tries++)
+            {
+                float a = rng.Range(0f, MathF.Tau), r = rng.Range(55f, 150f), w = rng.Range(8f, 20f), d = rng.Range(8f, 20f);
+                float x = site.X + MathF.Cos(a) * r, z = site.Z + MathF.Sin(a) * r;
+                if (!Free(x, z, w, d, 16f)) continue;
+                map.Blocks.Add(new Block(x, z, w, d, rng.Range(7f, 22f), map.BaseUnder(x, z, w, d)));
+                n++;
+            }
+        // Scattered ruins across the rest, clear of the start, the entry and the sites.
+        for (int n = 0, tries = 0; n < 70 && tries < 6000; tries++)
+        {
+            float x = rng.Range(-1f, 1f) * (half.X - 20f), z = rng.Range(-1f, 1f) * (half.Y - 20f), w = rng.Range(8f, 24f), d = rng.Range(8f, 24f);
+            var p = new Vector3(x, 0f, z);
+            if (MathUtil.PlanarDistance(p, RaidStart) < 70f || MathUtil.PlanarDistance(p, RaidEntry) < 70f) continue;
+            if (MathUtil.PlanarDistance(p, RaidSiteA) < 150f || MathUtil.PlanarDistance(p, RaidSiteB) < 150f) continue;
+            if (!Free(x, z, w, d, 18f)) continue;
+            map.Blocks.Add(new Block(x, z, w, d, 6f + MathF.Pow(rng.NextFloat(), 1.6f) * 24f, map.BaseUnder(x, z, w, d)));
+            n++;
+        }
         map.BuildCover();
         return map;
     }
@@ -278,6 +343,7 @@ public sealed class ArenaMap : IGround
             foreach (var p in cand)
             {
                 if (Radius > 0f && p.Length() > Radius - 3f) continue;
+                if (HalfSize.X > 0f && (MathF.Abs(p.X) > HalfSize.X - 3f || MathF.Abs(p.Y) > HalfSize.Y - 3f)) continue;
                 if (InsideAnyBlock(p.X, p.Y, 2.5f)) continue;
                 Cover.Add(new CoverPoint(new Vector3(p.X, Height(p.X, p.Y), p.Y), b.Size.Y));
             }
@@ -294,10 +360,11 @@ public sealed class ArenaMap : IGround
     {
         const float spacing = 12f, minRise = 5f;
         float extent = Radius > 0f ? Radius - 6f : Terrain!.HalfExtent - 20f;
-        for (float z = -extent; z <= extent; z += spacing)
-        for (float x = -extent; x <= extent; x += spacing)
+        float ex = HalfSize.X > 0f ? HalfSize.X - 6f : extent, ez = HalfSize.X > 0f ? HalfSize.Y - 6f : extent;
+        for (float z = -ez; z <= ez; z += spacing)
+        for (float x = -ex; x <= ex; x += spacing)
         {
-            if (Radius > 0f && x * x + z * z > extent * extent) continue;
+            if (HalfSize.X <= 0f && Radius > 0f && x * x + z * z > extent * extent) continue;
             if (InsideAnyBlock(x, z, 3f) || this.NormalAt(x, z, 2f).Y < 0.9f) continue; // not on a wall
             float h0 = Height(x, z), rise = 0f;
             for (int dir = 0; dir < 8; dir++)
@@ -395,6 +462,7 @@ public sealed class ArenaMap : IGround
         float max = Radius - 6f;
         Vector2 q = new(p.X, p.Z);
         if (Radius > 0f && q.Length() > max) q *= max / q.Length();
+        if (HalfSize.X > 0f) q = Vector2.Clamp(q, -HalfSize + new Vector2(6f), HalfSize - new Vector2(6f));
         Span<Vector2> exits = stackalloc Vector2[4];
         for (int i = 0; i < 3; i++)
             foreach (var b in Blocks)
@@ -408,7 +476,8 @@ public sealed class ArenaMap : IGround
                 float bestCost = float.PositiveInfinity;
                 foreach (var e in exits)
                 {
-                    float cost = Vector2.Distance(e, q) + (Radius > 0f && e.Length() > max ? 1000f : 0f);
+                    float cost = Vector2.Distance(e, q) + (Radius > 0f && e.Length() > max ? 1000f : 0f)
+                                 + (HalfSize.X > 0f && (MathF.Abs(e.X) > HalfSize.X - 6f || MathF.Abs(e.Y) > HalfSize.Y - 6f) ? 1000f : 0f);
                     if (cost < bestCost) { bestCost = cost; best = e; }
                 }
                 q = best;
@@ -426,27 +495,31 @@ public sealed class ArenaMap : IGround
     /// probes, measuring from the terrain, saw nothing: a heavy pressed into one for 140 s.</param>
     public Vector3 PushOut(Vector3 p, float radius, float feetY = float.NegativeInfinity)
     {
-        foreach (var b in Blocks)
+        foreach (var b in Blocks) p = PushOutOf(b, p, radius, feetY);
+        return p;
+    }
+
+    /// <summary>Pushes a circle out of one block (see <see cref="PushOut"/>).</summary>
+    public static Vector3 PushOutOf(in Block b, Vector3 p, float radius, float feetY = float.NegativeInfinity)
+    {
+        if (b.Max.Y < feetY + StepHeight) return p;
+        float cx = MathUtil.Clamp(p.X, b.Min.X, b.Max.X), cz = MathUtil.Clamp(p.Z, b.Min.Z, b.Max.Z);
+        float dx = p.X - cx, dz = p.Z - cz, d2 = dx * dx + dz * dz;
+        if (d2 >= radius * radius) return p;
+        if (d2 > 1e-8f)
         {
-            if (b.Max.Y < feetY + StepHeight) continue;
-            float cx = MathUtil.Clamp(p.X, b.Min.X, b.Max.X), cz = MathUtil.Clamp(p.Z, b.Min.Z, b.Max.Z);
-            float dx = p.X - cx, dz = p.Z - cz, d2 = dx * dx + dz * dz;
-            if (d2 >= radius * radius) continue;
-            if (d2 > 1e-8f)
-            {
-                float d = MathF.Sqrt(d2);
-                p.X = cx + dx / d * radius;
-                p.Z = cz + dz / d * radius;
-                continue;
-            }
-            // Centre inside the block: leave through the nearest face.
-            float l = p.X - b.Min.X, r = b.Max.X - p.X, n = p.Z - b.Min.Z, f = b.Max.Z - p.Z;
-            float m = MathF.Min(MathF.Min(l, r), MathF.Min(n, f));
-            if (m == l) p.X = b.Min.X - radius;
-            else if (m == r) p.X = b.Max.X + radius;
-            else if (m == n) p.Z = b.Min.Z - radius;
-            else p.Z = b.Max.Z + radius;
+            float d = MathF.Sqrt(d2);
+            p.X = cx + dx / d * radius;
+            p.Z = cz + dz / d * radius;
+            return p;
         }
+        // Centre inside the block: leave through the nearest face.
+        float l = p.X - b.Min.X, r = b.Max.X - p.X, n = p.Z - b.Min.Z, f = b.Max.Z - p.Z;
+        float m = MathF.Min(MathF.Min(l, r), MathF.Min(n, f));
+        if (m == l) p.X = b.Min.X - radius;
+        else if (m == r) p.X = b.Max.X + radius;
+        else if (m == n) p.Z = b.Min.Z - radius;
+        else p.Z = b.Max.Z + radius;
         return p;
     }
 }

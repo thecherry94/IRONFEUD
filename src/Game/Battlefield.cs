@@ -17,6 +17,7 @@ public struct BattleHit
     public float Distance;
     public MechNode? Mech;
     public MechSection Section;
+    public Structure? Structure;
 }
 
 /// <summary>
@@ -33,6 +34,9 @@ public partial class Battlefield : Node3D
     public static readonly string[] TeamName = { "ALPHA", "BRAVO" };
 
     public BattleSim Battle { get; private set; } = null!;
+
+    /// <summary>Set before <see cref="Begin"/> when the battle belongs to a mission: the mission is stepped, and steps the battle.</summary>
+    public RaidMission? Mission;
     public Effects? Effects;
     public AudioDirector? Audio;
 
@@ -67,23 +71,71 @@ public partial class Battlefield : Node3D
         _marks = new HitMarks { Name = "HitMarks" };
         AddChild(_marks);
         battle.Scarred += (unit, mark) => { if (NodeOf(unit) is { } node) _marks.Add(node, mark); };
-        var perTeam = new Dictionary<int, int>();
-        foreach (var u in battle.Units)
+        _teamColors = teamColors;
+        foreach (var u in battle.Units) AddNode(u);
+        foreach (var s in battle.Structures) AddStructure(s);
+        battle.StructureDamaged += OnStructureDamaged;
+    }
+
+    private bool _teamColors;
+    private readonly Dictionary<int, int> _perTeam = new();
+
+    /// <summary>A view for one unit: those there at the start, and those that join later (reinforcements).</summary>
+    private void AddNode(BattleUnit u)
+    {
+        _perTeam[u.Team] = _perTeam.GetValueOrDefault(u.Team) + 1;
+        var node = new MechNode
         {
-            perTeam[u.Team] = perTeam.GetValueOrDefault(u.Team) + 1;
-            var node = new MechNode
-            {
-                Unit = u,
-                Number = perTeam[u.Team],
-                Accent = teamColors ? TeamAccent[u.Team % 2] : MechRig.DefaultAccent,
-                BaseColor = teamColors ? TeamBase[u.Team % 2] : MechRig.DefaultBase,
-            };
-            node.PartsShed += (mech, parts) => Effects?.Shed(mech, parts, p => battle.Map.Height(p.X, p.Z));
-            AddChild(node);
-            _nodes[u] = node;
-            _mechs.Add(node);
-            Audio?.Attach(node);
-        }
+            Unit = u,
+            Number = _perTeam[u.Team],
+            Accent = _teamColors ? TeamAccent[u.Team % 2] : MechRig.DefaultAccent,
+            BaseColor = _teamColors ? TeamBase[u.Team % 2] : MechRig.DefaultBase,
+        };
+        node.PartsShed += (mech, parts) => Effects?.Shed(mech, parts, p => Battle.Map.Height(p.X, p.Z));
+        AddChild(node);
+        // A pilot sees no name, health bar or intent floating over an enemy: that comes from sensors (scan, HUD).
+        if (Mission is { Leader.Ai: null } && u.Team != Mission.Leader.Team) node.Tag.Visible = false;
+        _nodes[u] = node;
+        _mechs.Add(node);
+        Audio?.Attach(node);
+    }
+
+    private readonly Dictionary<Structure, Node3D> _structures = new();
+
+    /// <summary>
+    /// A structure's view: its box as a concrete block with a lit band in its side's colour, a plant deck and a mast
+    /// on top (dressing: only the block takes hits). Shot down, it collapses to a low dark heap.
+    /// </summary>
+    private void AddStructure(Structure s)
+    {
+        var root = new Node3D { Name = s.Name.Replace(' ', '_'), Position = s.Box.Center.ToGodot() };
+        Vector3 size = s.Box.Size.ToGodot();
+        var concrete = new StandardMaterial3D { AlbedoColor = new Color("4c4f52"), Roughness = 0.9f };
+        var steel = new StandardMaterial3D { AlbedoColor = new Color("2e3236"), Roughness = 0.6f, Metallic = 0.5f };
+        Color accent = TeamColor[s.Team % 2];
+        var band = new StandardMaterial3D { AlbedoColor = accent, EmissionEnabled = true, Emission = accent, EmissionEnergyMultiplier = 1.6f };
+        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = concrete });
+        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(size.X + 0.3f, 0.8f, size.Z + 0.3f) }, MaterialOverride = band, Position = Vector3.Up * (size.Y * 0.28f) });
+        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(size.X * 0.55f, 3f, size.Z * 0.55f) }, MaterialOverride = steel, Position = Vector3.Up * (size.Y * 0.5f + 1.5f) });
+        root.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.25f, BottomRadius = 0.45f, Height = 16f, RadialSegments = 8 }, MaterialOverride = steel, Position = Vector3.Up * (size.Y * 0.5f + 11f) });
+        AddChild(root);
+        _structures[s] = root;
+    }
+
+    private void OnStructureDamaged(Structure s, float amount, System.Numerics.Vector3 at, BattleUnit? attacker)
+    {
+        if (!s.Destroyed || !_structures.TryGetValue(s, out var root) || root.Scale.Y < 1f) return;
+        root.Scale = new Vector3(1.15f, 0.22f, 1.15f);
+        root.Position = new Vector3(root.Position.X, s.Box.Min.Y + 0.11f * s.Box.Size.Y + 1f, root.Position.Z);
+        var burnt = new StandardMaterial3D { AlbedoColor = new Color("1d1c1b"), Roughness = 1f };
+        foreach (var child in root.GetChildren())
+            if (child is MeshInstance3D mesh) mesh.MaterialOverride = burnt;
+        if (_silent) return;
+        Vector3 c = s.Box.Center.ToGodot();
+        Effects?.Explosion(c, 4f);
+        Effects?.Explosion(c + new Vector3(4f, 3f, -3f), 2.5f);
+        Effects?.Explosion(c + new Vector3(-5f, -2f, 4f), 2.5f);
+        Audio?.Impact(WeaponSpec.SiegeCannon, c, true, 1f);
     }
 
     private bool _silent;
@@ -96,9 +148,15 @@ public partial class Battlefield : Node3D
     {
         _silent = true;
         float h = 1f / Engine.PhysicsTicksPerSecond;
-        while (Battle.Time < seconds - h * 0.5f && !Battle.Over) Battle.Step(h);
+        while (Battle.Time < seconds - h * 0.5f && !Battle.Over) Step(h);
         _silent = false;
         foreach (var m in _mechs) m.SyncFromSimulation();
+    }
+
+    private void Step(float h)
+    {
+        if (Mission != null) Mission.Step(h);
+        else Battle.Step(h);
     }
 
     public MechNode? NodeOf(BattleUnit? u) => u != null && _nodes.TryGetValue(u, out var n) ? n : null;
@@ -106,7 +164,8 @@ public partial class Battlefield : Node3D
     public override void _PhysicsProcess(double delta)
     {
         if (Battle == null) return;
-        Battle.Step((float)delta);
+        Step((float)delta);
+        while (_mechs.Count < Battle.Units.Count) AddNode(Battle.Units[_mechs.Count]);
 
         foreach (var m in _mechs)
         {
@@ -273,7 +332,7 @@ public partial class Battlefield : Node3D
     public bool Raycast(Vector3 from, Vector3 dir, float maxDistance, MechNode? ignore, out BattleHit hit)
     {
         bool found = Battle.Raycast(from.ToLogic(), dir.ToLogic(), maxDistance, ignore?.Unit, out var h);
-        hit = new BattleHit { Point = h.Point.ToGodot(), Distance = h.Distance, Mech = NodeOf(h.Unit), Section = h.Section };
+        hit = new BattleHit { Point = h.Point.ToGodot(), Distance = h.Distance, Mech = NodeOf(h.Unit), Section = h.Section, Structure = h.Structure };
         return found;
     }
 }

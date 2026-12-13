@@ -163,13 +163,14 @@ public struct BattleEvent
     public DamageReport Report;
 }
 
-/// <summary>What a ray struck: the map (<see cref="Unit"/> null) or a mech section.</summary>
+/// <summary>What a ray struck: the map (<see cref="Unit"/> and <see cref="Structure"/> null), a mech section or a structure.</summary>
 public struct BattleRayHit
 {
     public Vector3 Point;
     public float Distance;
     public BattleUnit? Unit;
     public MechSection Section;
+    public Structure? Structure;
 }
 
 /// <summary>
@@ -183,6 +184,9 @@ public sealed class BattleSim
     public readonly List<BattleUnit> Units = new();
     public readonly List<Shell> Shells = new();
     public readonly List<Missile> Missiles = new();
+
+    /// <summary>Buildings that can be shot down (mission objectives).</summary>
+    public readonly List<Structure> Structures = new();
 
     /// <summary>Events of the last <see cref="Step"/>; cleared at the start of each step.</summary>
     public readonly List<BattleEvent> Events = new();
@@ -242,6 +246,9 @@ public sealed class BattleSim
     /// <summary>A hit landed on a unit: what the view needs to scar the armour there (cosmetic).</summary>
     public event Action<BattleUnit, HitMark>? Scarred;
 
+    /// <summary>A structure took damage: the structure, the amount, the point, the shooter.</summary>
+    public event Action<Structure, float, Vector3, BattleUnit?>? StructureDamaged;
+
     private readonly uint _seed;
     private int _nextShellId;
     private readonly HashSet<int> _burnScored = new();
@@ -267,6 +274,22 @@ public sealed class BattleSim
         if (ai != null) unit.Ai = new AiPilot(ai, seed ^ 0x5bd1e995u);
         Units.Add(unit);
         return unit;
+    }
+
+    /// <summary>A building of <paramref name="team"/> standing on the ground at (x, z).</summary>
+    public Structure AddStructure(string name, int team, float x, float z, float width, float depth, float height, float hp)
+    {
+        var s = new Structure(Structures.Count, name, team, new Block(x, z, width, depth, height, Map.Height(x, z) - 1f), hp);
+        Structures.Add(s);
+        return s;
+    }
+
+    /// <summary>Damage to a structure from the other side's weapons (its own side's shots only stop there).</summary>
+    public void DamageStructure(Structure s, float amount, Vector3 point, BattleUnit? attacker)
+    {
+        if (s.Destroyed || amount <= 0f || attacker != null && attacker.Team == s.Team) return;
+        s.Hp = MathF.Max(0f, s.Hp - amount);
+        StructureDamaged?.Invoke(s, amount, point, attacker);
     }
 
     public void Step(float h)
@@ -309,6 +332,14 @@ public sealed class BattleSim
                 hit = new BattleRayHit { Point = mh.Point, Distance = mh.Distance, Unit = u, Section = mh.Section };
                 found = true;
             }
+        }
+        foreach (var s in Structures)
+        {
+            if (s.Destroyed) continue;
+            float t = s.Box.Raycast(origin, dir);
+            if (t >= hit.Distance) continue;
+            hit = new BattleRayHit { Point = origin + dir * t, Distance = t, Structure = s };
+            found = true;
         }
         return found;
     }
@@ -417,6 +448,7 @@ public sealed class BattleSim
     {
         var e = new BattleEvent { Kind = BattleEventKind.Impact, Shooter = shooter, Shot = shot, From = shot.Origin, Point = hit.Point, Target = hit.Unit };
         if (hit.Unit != null) e.Report = ApplyHit(hit.Unit, hit.Section, damage, hit.Point, shooter, shot.Direction, spec: shot.Spec);
+        else if (hit.Structure != null) DamageStructure(hit.Structure, damage, hit.Point, shooter);
         Events.Add(e);
     }
 
@@ -477,6 +509,7 @@ public sealed class BattleSim
                 var shot = new ShotFired { Spec = m.Spec, Origin = start, Direction = dir, Share = m.Share };
                 var e = new BattleEvent { Kind = BattleEventKind.Impact, Shooter = m.Owner, Shot = shot, From = start, Point = bh.Point, Target = bh.Unit };
                 if (bh.Unit != null && damage > 0f) e.Report = ApplyHit(bh.Unit, bh.Section, damage, bh.Point, m.Owner, dir, spec: m.Spec);
+                else if (bh.Structure != null) DamageStructure(bh.Structure, damage, bh.Point, m.Owner);
                 Events.Add(e);
             }
             if (hit || m.Life > m.Spec.MaxLifetime) Missiles.RemoveAt(i);
@@ -649,6 +682,12 @@ public sealed class BattleSim
             float along = Vector3.Dot(rel, fwd), lateral = MathF.Abs(fwd.X * rel.Z - fwd.Z * rel.X);
             if (along > 0f && along < length + w.Radius && lateral < u.Radius + w.Radius) return false;
         }
+        foreach (var s in Structures)
+        {
+            Vector3 rel = s.Center - u.Position;
+            float along = Vector3.Dot(rel, fwd), lateral = MathF.Abs(fwd.X * rel.Z - fwd.Z * rel.X);
+            if (along > 0f && along < length + s.Radius && lateral < u.Radius + s.Radius) return false;
+        }
         return true;
     }
 
@@ -692,6 +731,7 @@ public sealed class BattleSim
     {
         int key = shooter.Id * 8 + shot.Weapon;
         if (shot.Phase == ShotPhase.Start) _burnScored.Remove(key);
+        if (hit.Structure != null) DamageStructure(hit.Structure, damage, hit.Point, shooter);
         if (hit.Unit == null) return;
         ApplyHit(hit.Unit, hit.Section, damage, hit.Point, shooter, shot.Direction, countHit: _burnScored.Add(key), spec: shot.Spec);
     }
@@ -714,7 +754,12 @@ public sealed class BattleSim
             b.Sim.Locomotion.Body.Position += n * (push * (1f - wa));
         }
         foreach (var u in Units)
-            if (!u.IsOut) u.Sim.Locomotion.Body.Position = Map.PushOut(u.Position, u.Radius * 0.8f, u.Position.Y);
+        {
+            if (u.IsOut) continue;
+            Vector3 p = Map.PushOut(u.Position, u.Radius * 0.8f, u.Position.Y);
+            foreach (var s in Structures) p = ArenaMap.PushOutOf(s.Box, p, u.Radius * 0.8f, u.Position.Y);
+            u.Sim.Locomotion.Body.Position = p;
+        }
     }
 
     /// <summary>A mech on jets whose feet are above the other's torso centre passes over it (a vault), no shove.</summary>
@@ -816,7 +861,7 @@ public sealed class BattleSim
             foreach (var u in Units)
             {
                 if (u == caller || u.Team != caller.Team || u.IsOut || u.Ai == null || u.Ai.Answering != null || u.Ai.HelpWanted != null) continue;
-                if (u.Chassis.Class == ChassisClass.Assault) continue;
+                if (u.Chassis.Class == ChassisClass.Assault || !u.Ai.Order.Releases) continue;
                 float eta = PlanarDistance(u.Position, caller.Position) / u.Chassis.VMax;
                 if (eta < soonest) { soonest = eta; best = u; }
             }

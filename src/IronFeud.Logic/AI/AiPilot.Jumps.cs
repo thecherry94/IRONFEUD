@@ -212,7 +212,7 @@ public sealed partial class AiPilot
 
     /// <summary>
     /// A light head-on to a slow-turning heavy or assault arms a vault: it runs straight at it (see
-    /// <see cref="PlanDestination"/>) and <see cref="TryVault"/> lights the jets at the right distance.
+    /// <see cref="PlanFree"/>) and <see cref="TryVault"/> lights the jets at the right distance.
     /// </summary>
     private bool WantsVault(BattleSim b, BattleUnit me, Contact k, float toRear)
     {

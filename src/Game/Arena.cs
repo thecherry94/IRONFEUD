@@ -43,11 +43,12 @@ public static class Arena
         root.AddChild(rocks);
         var rockMesh = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 7, Rings = 3 };
         float spread = map.Radius > 0f ? map.Radius + 40f : 160f;
-        for (int i = 0; i < 110; i++)
+        bool rect = map.HalfSize.X > 0f;
+        for (int i = 0; i < (rect ? 420 : 110); i++)
         {
             float s = 0.3f + rng.NextFloat() * 1.3f;
             float a = rng.NextFloat() * Mathf.Tau, r = 6f + rng.NextFloat() * spread;
-            Vector2 p = new(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
+            Vector2 p = rect ? new(rng.Range(-1f, 1f) * (map.HalfSize.X + 30f), rng.Range(-1f, 1f) * (map.HalfSize.Y + 30f)) : new(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
             if (map.InsideAnyBlock(p.X, p.Y, 1f)) continue;
             rocks.AddChild(new MeshInstance3D
             {
@@ -59,7 +60,7 @@ public static class Arena
             });
         }
 
-        if (map.Radius > 0f) BuildBoundary(root, map);
+        if (map.Radius > 0f || rect) BuildBoundary(root, map);
         if (mud)
         {
             BuildWire(root, map);
@@ -135,6 +136,26 @@ public static class Arena
         const int segments = 192;
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.TriangleStrip);
+        if (map.HalfSize.X > 0f)
+        {
+            // A rectangular map: the band runs round its edge, a vertex pair every ~10 m.
+            float hx = map.HalfSize.X, hz = map.HalfSize.Y;
+            var corners = new[] { new Vector2(-hx, -hz), new Vector2(hx, -hz), new Vector2(hx, hz), new Vector2(-hx, hz), new Vector2(-hx, -hz) };
+            for (int c = 0; c + 1 < corners.Length; c++)
+            {
+                int steps = Mathf.CeilToInt(corners[c].DistanceTo(corners[c + 1]) / 10f);
+                for (int i = 0; i <= steps; i++)
+                {
+                    Vector2 p = corners[c].Lerp(corners[c + 1], (float)i / steps);
+                    foreach (float grow in new[] { 4f, 6f })
+                    {
+                        Vector2 q = p + new Vector2(Mathf.Sign(p.X), Mathf.Sign(p.Y)) * grow;
+                        st.AddVertex(new Vector3(q.X, map.Height(q.X, q.Y) + 0.15f, q.Y));
+                    }
+                }
+            }
+        }
+        else
         for (int i = 0; i <= segments; i++)
         {
             float a = Mathf.Tau * i / segments, c = Mathf.Cos(a), s = Mathf.Sin(a);
