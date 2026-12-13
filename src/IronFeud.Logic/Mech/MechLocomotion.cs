@@ -330,6 +330,10 @@ public sealed class MechLocomotion
     private float _groundVel, _supportLag;
     private Vector3 _airVel;
 
+    private float Clearance(float tilt) => WreckShape.Clearance(Chassis,
+        Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, Core.MathUtil.Forward(FallHeading))), tilt),
+        Body.Position, Body.Psi + Body.Twist, 0.25f * Chassis.CollapseDrop * CollapseAmount, Ground);
+
     private void Solve() => MechPoseSolver.Solve(Pose, Body, Gait, Secondary, Chassis, Time, CollapseAmount, CollapseRoll, AimSteadiness, FallTilt, FallHeading);
 
     /// <summary>
@@ -349,13 +353,14 @@ public sealed class MechLocomotion
         }
         if (FallDown) return;
         float length = System.MathF.Max(1f, Chassis.HipHeight);
+        float before = FallTilt;
         FallRate += 9.81f / length * System.MathF.Sin(System.MathF.Max(FallTilt, 0f)) * h;
-        FallTilt += FallRate * h;
-        Vector3 hull = Body.Position + Core.MathUtil.Forward(FallHeading) * (length * System.MathF.Sin(FallTilt));
-        float rest = Ground.HeightAt(hull.X, hull.Z) + 0.8f * Chassis.TorsoHitRadius - Body.Position.Y;
-        float lying = System.MathF.Acos(Core.MathUtil.Clamp(rest / length, -0.3f, 0.95f));
-        if (FallTilt < lying) return;
-        FallTilt = lying;
+        FallTilt = System.MathF.Min(FallTilt + FallRate * h, 1.5f);
+        // It lands on whatever part of its hull meets the ground first (WreckShape), or flat on its side at the latest.
+        if (FallTilt < 1.5f && Clearance(FallTilt) > 0f) return;
+        // Back off to where it just touches, so it rests on the ground and not in it.
+        if (FallRate > 0f)
+            for (int i = 0; i < 6 && Clearance(FallTilt) < -0.02f && FallTilt > before; i++) FallTilt = System.MathF.Max(before, FallTilt - 0.5f * (FallTilt - before));
         WreckImpact = length * System.MathF.Abs(FallRate);
         if (!_bounced && FallRate > 1.2f)
         {

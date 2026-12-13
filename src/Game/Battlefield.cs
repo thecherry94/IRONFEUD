@@ -172,6 +172,13 @@ public partial class Battlefield : Node3D
             m.SyncFromSimulation();
             if (m.Locomotion.JetsBurning) Effects?.JetFlame(m);
             if (m.Sim.Shutdown) Effects?.ShutdownVent(m);
+            if (m.Locomotion.WreckImpact > 0f)
+            {
+                Effects?.WreckFall(m, m.Locomotion.WreckImpact);
+                // The hull hitting the ground sounds like a very heavy footfall where it lands.
+                var hull = m.Sim.Pose.TorsoWorldPosition;
+                Audio?.Footfall(m, new IronFeud.Logic.Mech.Footfall { Position = new System.Numerics.Vector3(hull.X, Battle.Map.Height(hull.X, hull.Z), hull.Z), Strength = 2.5f, SpeedFraction = 1f });
+            }
             foreach (var f in m.Locomotion.Footfalls)
             {
                 Effects?.Footfall(f, m.Sim.Chassis.Scale);

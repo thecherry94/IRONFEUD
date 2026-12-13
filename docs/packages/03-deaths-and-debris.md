@@ -1,5 +1,5 @@
 # 03: mechs that fall, and wreckage that does not pop
-Status: DRAFT (needs Philipp's agreement before any code)
+Status: IN PROGRESS (agreed 2026-12-13: simulated topple, torso armour stays on burnt, wrecks keep blocking; a big mech may walk over a small wreck). Built; waits for him to look.
 
 ## Goal
 A kill looks like a kill: the mech goes over in the direction it was hit and running, limbs limp, and lies there
@@ -50,11 +50,39 @@ death) and flies the raid once more.
   mech stood still, and lean toward its own heading when it ran).
 - Time from the kill to rest (target 1.5-3 s by class: a light goes down fast, an assault slowly).
 
-## Questions for Philipp
-1. Simulated topple with limp limbs (as above), or do you want a true per-limb physics ragdoll even if it is only
-   for show and the wreck in the simulation lies differently from what you see?
-2. Torso armour staying on as a torn wreck section with small fragments flying, arms and legs coming off whole:
-   is that what you would rather see than the blocks?
-3. Should a fallen wreck keep blocking and giving cover where it lies (my proposal), or may mechs walk through it?
+## Answers (2026-12-13)
+1. Simulated topple. 2. Yes: torso armour stays on as a torn section, limbs come off whole. 3. Wrecks keep
+blocking; added by him: "a big mech might walk over a wrecked small mech".
+
+## Built (2026-12-13)
+
+- **The fall** (`MechLocomotion.Topple`, `WreckShape`): an inverted pendulum about the feet. The push is the
+  killing blow (damage x the weapon's impact over the chassis' stability budget, along the shot) plus the mech's
+  own speed; it slides on with half its speed. It lands on whatever part of its hull touches the ground first
+  (the corners of its fitted torso boxes), bounces once if it came down hard, and stays. The legs go over with
+  the body and buckle; the arms hang toward the ground.
+- **Kinds of death:** centre torso destroyed: thrown over along the shot. Pilot killed: falls the way it was
+  moving (forward if it stood). Both legs gone: drops on the spot as before.
+- **Wrecks in the battle:** a wreck blocks where it lies (`BattleUnit.Footprint`), not where it stood. A mech two
+  weight classes up walks over a lying wreck (heavy over light, assault over light or medium); everyone else walks
+  round it. Hit volumes follow the fallen body.
+- **Sections:** the armour of a destroyed torso section or leg stays on, burnt black (the frame keeps its colour);
+  a burst of small shards flies. Arms still come off whole. All debris now bounces and rolls to rest.
+- Dust and a heavy thud when a hull lands.
+
+Numbers (standing mech, killed by a cannon from the front): down after 1.5 s (Sicklefoot), 2.2 s (Bascinet),
+2.3 s (Harrow), 2.1 s (Barbican), striking the ground at 6-10 m/s. Thrown along the killing shot in every tested
+direction; a light killed at a run falls along its heading and slides on more than 3 m.
+
+Seen in a capture, for his eye: a long-hulled light shot from the front sits back on its tail with the hull
+pointing up at about 50 degrees. It is what its shape does; whether it looks right is his call.
+
+To look at it:
+- `godot --path . -- --range-demo "--select=Target B" --camera=orbit` (a light's torso kill up close; Target A is
+  a pilot kill, Target C loses an arm and a leg).
+- `godot --path . -- --watch=lance` and the raid.
+
+Not done: legs do not come off (a mech still walks on a wrecked leg); no knockdown of live mechs; the assault
+does not fall slower than the heavies.
 
 ## Verdict

@@ -57,6 +57,9 @@ has a staging berm between each spawn and its trench.
 - Facing (`HitFacing`) is the torso's aim direction: twisting toward a threat protects the back.
 - A destroyed arm or leg passes hits to its side torso, a side torso to the centre. A side torso takes its arm with it.
 - Out: centre torso destroyed, cockpit destroyed (pilot killed, frame intact) or both legs. One leg lost caps speed.
+- A mech that is out goes over (`MechLocomotion.Topple`): thrown along the killing shot (centre torso), the way it
+  was moving (pilot killed), or dropping on the spot (legless). The wreck blocks paths where it lies
+  (`BattleUnit.Footprint`); a mech two weight classes up walks over it (`StepsOver`). Its hit volumes lie with it.
 - Hit volumes are a mix: one sphere per section, shrunk to the model, with boxes fitted to the model tested on top
   (`HitVolumes`, `BodyBoxes`; both generated into `art/hitdata/` by `tools/refit.sh`). The cockpit is a very small
   sphere on purpose. The AI's sight points, target size and missile track use the torso sphere.

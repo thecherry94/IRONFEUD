@@ -109,14 +109,20 @@ public partial class Effects : Node3D
         public Node3D Pivot = null!;
         public Vector3 Velocity, SpinAxis;
         public float Spin, Radius;
-        public bool Landed;
+
+        /// <summary>Bounces it still has in it; on the ground it rolls on until it has lost its speed (<see cref="Landed"/>).</summary>
+        public int Bounces = 2;
+        public bool Rolling, Landed;
         public System.Func<Vector3, float> Ground = null!;
     }
 
     private readonly List<Debris> _debris = new();
 
     /// <summary>Debris pieces kept on the field; the oldest go first.</summary>
-    [Export] public int MaxDebris = 48;
+    [Export] public int MaxDebris = 160;
+
+    /// <summary>How much of its speed a piece keeps when it bounces (down, along the ground).</summary>
+    [Export] public float DebrisBounce = 0.35f, DebrisSkid = 0.6f;
     [Export] public float DebrisGravity = 14f;
 
     /// <summary>
@@ -183,18 +189,103 @@ public partial class Effects : Node3D
         foreach (var d in _debris)
         {
             if (d.Landed) continue;
+            Vector3 p = d.Pivot.GlobalPosition;
+            if (d.Rolling)
+            {
+                // On the ground: it rolls on the way it was going, turning over at the rate its size allows, and stops.
+                var along = new Vector3(d.Velocity.X, 0f, d.Velocity.Z);
+                float speed = along.Length();
+                if (speed < 0.4f)
+                {
+                    d.Landed = true;
+                    continue;
+                }
+                p += along * dt;
+                p.Y = d.Ground(p) + d.Radius;
+                d.Pivot.GlobalBasis = d.Pivot.GlobalBasis.Rotated(Vector3.Up.Cross(along / speed).Normalized(), speed / Mathf.Max(0.3f, d.Radius) * dt).Orthonormalized();
+                d.Velocity = along * Mathf.Max(0f, 1f - 9f * dt / speed);
+                d.Pivot.GlobalPosition = p;
+                continue;
+            }
             d.Velocity.Y -= DebrisGravity * dt;
-            Vector3 p = d.Pivot.GlobalPosition + d.Velocity * dt;
+            p += d.Velocity * dt;
             float floor = d.Ground(p) + d.Radius;
             if (p.Y <= floor)
             {
                 p.Y = floor;
-                d.Landed = true;
                 _dust.Emit(p, new Vector3(0f, 1.2f, 0f), max: 1.2f, size0: 1f + 2f * d.Radius, grow: 2.5f, opacity: 0.4f, drag: 2f);
+                if (d.Bounces > 0 && d.Velocity.Y < -3f)
+                {
+                    d.Bounces--;
+                    d.Velocity = new Vector3(d.Velocity.X * DebrisSkid, -d.Velocity.Y * DebrisBounce, d.Velocity.Z * DebrisSkid);
+                    d.Spin *= 0.6f;
+                }
+                else d.Rolling = true;
             }
             else d.Pivot.GlobalBasis = d.Pivot.GlobalBasis.Rotated(d.SpinAxis, d.Spin * dt).Orthonormalized();
             d.Pivot.GlobalPosition = p;
         }
+    }
+
+    private BoxMesh? _fragmentMesh;
+    private StandardMaterial3D? _fragmentMaterial;
+
+    /// <summary>
+    /// A section tearing apart: a burst of small burnt pieces thrown out from <paramref name="at"/>, away from
+    /// <paramref name="from"/> (the middle of the mech), that bounce and roll to rest.
+    /// </summary>
+    public void Fragments(Vector3 at, Vector3 from, Vector3 carried, int count, float size, System.Func<Vector3, float> ground)
+    {
+        _fragmentMesh ??= new BoxMesh { Size = Vector3.One };
+        _fragmentMaterial ??= new StandardMaterial3D { AlbedoColor = new Color("1c1a18"), Roughness = 0.9f, Metallic = 0.3f };
+        Vector3 away = at - from;
+        away.Y = 0f;
+        away = away.LengthSquared() > 0.01f ? away.Normalized() : Vector3.Zero;
+        for (int i = 0; i < count; i++)
+        {
+            float s = size * (0.25f + 0.75f * _rng.NextFloat() * _rng.NextFloat());
+            // A flat shard on a pivot of its own (the debris turns the pivot, which would undo a scale set on it).
+            var piece = new Node3D { TopLevel = true };
+            piece.AddChild(new MeshInstance3D
+            {
+                Mesh = _fragmentMesh, MaterialOverride = _fragmentMaterial,
+                Scale = new Vector3(s * (0.6f + _rng.NextFloat()), s * (0.12f + 0.3f * _rng.NextFloat()), s * (0.6f + _rng.NextFloat())),
+            });
+            AddChild(piece);
+            piece.GlobalPosition = at + new Vector3(_rng.NextFloat() - 0.5f, _rng.NextFloat() - 0.5f, _rng.NextFloat() - 0.5f) * size * 3f;
+            float a = _rng.NextFloat() * Mathf.Tau;
+            var axis = new Vector3(_rng.NextFloat() - 0.5f, _rng.NextFloat() - 0.5f, _rng.NextFloat() - 0.5f);
+            _debris.Add(new Debris
+            {
+                Pivot = piece,
+                Velocity = carried + away * (3f + 6f * _rng.NextFloat()) + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (1f + 5f * _rng.NextFloat())
+                    + Vector3.Up * (3f + 8f * _rng.NextFloat()),
+                SpinAxis = axis.LengthSquared() > 1e-4f ? axis.Normalized() : Vector3.Right,
+                Spin = 3f + 9f * _rng.NextFloat(),
+                Radius = 0.3f * s + 0.05f,
+                Ground = ground,
+            });
+        }
+        while (_debris.Count > MaxDebris)
+        {
+            _debris[0].Pivot.QueueFree();
+            _debris.RemoveAt(0);
+        }
+    }
+
+    /// <summary>A wreck's hull striking the ground: a ring of dust thrown out along where it lies.</summary>
+    public void WreckFall(MechNode m, float speed)
+    {
+        float s = m.Sim.Chassis.Scale, amt = Mathf.Clamp(speed / 8f, 0.4f, 1.6f);
+        Vector3 hull = m.Sim.Pose.TorsoWorldPosition.ToGodot();
+        float groundY = Battlefield?.Battle.Map.Height(hull.X, hull.Z) ?? 0f;
+        for (int k = 0; k < 22; k++)
+        {
+            float a = _rng.NextFloat() * Mathf.Tau, r = (1.5f + 3f * _rng.NextFloat()) * s, sp = (3f + 5f * _rng.NextFloat()) * amt;
+            _dust.Emit(new Vector3(hull.X + Mathf.Cos(a) * r, groundY + 0.4f, hull.Z + Mathf.Sin(a) * r), new Vector3(Mathf.Cos(a) * sp, 0.8f + 1.5f * _rng.NextFloat(), Mathf.Sin(a) * sp),
+                max: 1.8f + _rng.NextFloat(), size0: (1.6f + _rng.NextFloat()) * s * amt, grow: 3.4f, opacity: 0.5f, drag: 2f);
+        }
+        Sparks(hull, 8, 1.5f);
     }
 
     /// <summary>A burst of electric sparks (severed cabling).</summary>
@@ -464,6 +555,14 @@ public partial class Effects : Node3D
         if (!r.SectionDestroyed) return;
         if (r.Applied != MechSection.Cockpit) Sparks(at, 14);
         Vector3 torso = mech.Sim.Pose.HitVolumes[(int)MechSection.Torso].Center.ToGodot();
+        // A torso section or a leg tears: its armour stays on, burnt, and fragments fly.
+        if (r.Applied is not (MechSection.ArmLeft or MechSection.ArmRight or MechSection.Cockpit) && Battlefield?.Battle.Map is { } map)
+        {
+            var body = mech.Locomotion.Body;
+            Vector3 carried = body.V * new Vector3(-Mathf.Sin(body.Psi), 0f, -Mathf.Cos(body.Psi));
+            Vector3 centre = mech.Sim.Pose.HitVolumes[(int)r.Applied].Center.ToGodot();
+            Fragments(centre, torso, carried, r.Applied == MechSection.Torso ? 26 : 14, 0.55f * mech.Sim.Chassis.Scale, p => map.Height(p.X, p.Z));
+        }
         switch (r.Applied)
         {
             case MechSection.ArmLeft or MechSection.ArmRight: Explosion(at, 2f); break;

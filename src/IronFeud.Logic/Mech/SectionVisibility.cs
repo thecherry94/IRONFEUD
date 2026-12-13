@@ -8,8 +8,8 @@ namespace IronFeud.Logic.Mech;
 /// name: <see cref="PartName"/>). Damage must read at a glance:
 /// <list type="bullet">
 /// <item>an arm comes off whole; its stump (a wreck part) appears;</item>
-/// <item>a torso section or a leg is stripped to its frame: only structural parts stay (<see cref="Structural"/>),
-/// the armour and everything bolted to it goes;</item>
+/// <item>a torso section or a leg keeps its parts, burnt and torn (<see cref="Charred"/>): it is a wreck section, the
+/// armour does not drop off in blocks (Philipp, 2026-12-13); what flies off is fragments, an effect;</item>
 /// <item>the cockpit is glass over the torso's frame: only a part with a wreck twin is swapped for it;</item>
 /// <item>anywhere, a part with a wreck twin gives way to that twin.</item>
 /// </list>
@@ -36,8 +36,15 @@ public static class SectionVisibility
         return section switch
         {
             MechSection.ArmLeft or MechSection.ArmRight => false,
-            MechSection.Cockpit => true,
-            _ => Structural(part.Name),
+            _ => true,
         };
     }
+
+    /// <summary>
+    /// Is this part burnt black? The armour and fittings of a destroyed torso section or leg that are still on the
+    /// mech; the frame under them keeps its colour, so the section reads as gutted.
+    /// </summary>
+    public static bool Charred(in PartName part, Func<MechSection, bool> destroyed) =>
+        part.Section is { } section && !part.Wreck && destroyed(section)
+        && section is not (MechSection.ArmLeft or MechSection.ArmRight or MechSection.Cockpit) && !Structural(part.Name);
 }

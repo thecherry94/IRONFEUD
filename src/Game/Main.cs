@@ -306,6 +306,7 @@ public partial class Main : Node3D
         int first = _selectAtStart >= 0 ? Mathf.Min(_selectAtStart, _battlefield.Mechs.Count - 1) : mode == GameMode.Parade ? ParadeStartLane : 0;
         var named = _selectName != null ? _battlefield.Mechs.FirstOrDefault(m => m.Unit.Name == _selectName) : null;
         Select(_player ?? named ?? _battlefield.Mechs[first]); // parade: start on the medium Sicklefoot
+        if (named != null && _rangeDemo) _camera.Target = named; // captures: watch a demo target being shot (--select="Target B" --camera=orbit)
         if (named != null && _startAt > 0f) _camera.SetMode(CameraMode.Chase);
         if (_startAt > 0f && Watching) _battlefield.FastForward(_startAt);
         _startAt = 0f;

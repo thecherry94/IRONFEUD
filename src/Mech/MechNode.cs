@@ -146,6 +146,9 @@ public partial class MechNode : Node3D
 
     private bool[]? _wreckTwin;
 
+    /// <summary>Burnt plate: what the armour of a destroyed section looks like.</summary>
+    private static readonly StandardMaterial3D Charred = new() { AlbedoColor = new Color("161412"), Roughness = 1f, Metallic = 0.1f };
+
     /// <summary>Parts and weapons that just came off a modelled mech (still at their last place): the effects make debris of them.</summary>
     public event System.Action<MechNode, List<Node3D>>? PartsShed;
 
@@ -181,7 +184,12 @@ public partial class MechNode : Node3D
             node.Visible = visible;
         }
         for (int i = 0; i < parts.Count; i++)
+        {
             Show(parts[i].Node, SectionVisibility.Visible(parts[i].Name, _wreckTwin[i], Sim.Damage.IsDestroyed));
+            // The armour of a destroyed torso section or leg stays on, burnt black.
+            if (parts[i].Node is MeshInstance3D mesh && mesh.MaterialOverride != Charred && SectionVisibility.Charred(parts[i].Name, Sim.Damage.IsDestroyed))
+                mesh.MaterialOverride = Charred;
+        }
         foreach (var (index, weapon) in Rig.Weapons)
             Show(weapon, !Sim.Damage.IsDestroyed(Sim.Weapons.Mounts[index].Section));
         if (shed != null) PartsShed?.Invoke(this, shed);

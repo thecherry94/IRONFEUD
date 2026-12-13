@@ -64,7 +64,8 @@ dotnet test tests/                 # pure-logic unit tests (xUnit)
 # E wing attacks it, Z form on me, H hold here, Y free, N wing takes the other objective. --lead=ai lets an AI fly it (watch with Tab).
 # Pilot skill (novice|cadet|soldier|specialist|veteran): --skill=bravo:cadet sets a side of a watch match (J cycles the selected pilot's),
 # --skill=cadet every AI pilot there, or the garrison in the mission (cadets by default); --difficulty=0.7 scales damage to the player's mech in the mission.
-# Captures: --autopilot (range, scripted walk, aim sweeping up and down, fires 3-9 s, jumps at 2 / 7 / 12 s if the chassis has jets), --range-demo (range, scripted shooting);
+# Captures: --autopilot (range, scripted walk, aim sweeping up and down, fires 3-9 s, jumps at 2 / 7 / 12 s if the chassis has jets), --range-demo (range, scripted shooting;
+# "--select=Target B" --camera=orbit puts the camera on a demo target: A is a pilot kill, B a torso kill, C loses an arm and a leg);
 # --camera=chase|cockpit|orbit|overview; --debug shows gait and hit spheres; --light|--heavy|--assault and --sicklefoot pick the player's class and model (L / M cycle in game);
 # --select=N|name starts on mech N (Tab order) or on a unit by name (Alpha-1); --round=N picks the restart number (line-ups alternate);
 # --at=S starts a watch match S seconds in; B in a watch match writes a bookmark (see "How we work"); --orbit=theta,phi,radius fixes the orbit camera (captures);

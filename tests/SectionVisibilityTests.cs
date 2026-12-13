@@ -26,6 +26,7 @@ public class SectionVisibilityTests
         "Head__Cockpit__canopy", "Head__Cockpit__canopy__wreck", "Head__Cockpit__brow", "Head__Cockpit__sill",
     };
 
+    private static PartName Part(string name) => PartName.TryParse(name, out var p) ? p : throw new ArgumentException(name);
     private static readonly PartName[] Parts = Names.Select(n => PartName.TryParse(n, out var p) ? p : throw new ArgumentException(n)).ToArray();
 
     private static HashSet<string> Shown(Func<MechSection, bool> destroyed)
@@ -71,7 +72,7 @@ public class SectionVisibilityTests
     }
 
     [Fact]
-    public void ALostSideTorso_IsStrippedToItsFrame_AndTakesItsArm()
+    public void ALostSideTorso_StaysOnBurnt_AndTakesItsArm()
     {
         var d = Fresh();
         Destroy(d, MechSection.TorsoLeft);
@@ -79,8 +80,10 @@ public class SectionVisibilityTests
         var shown = Shown(d);
         Assert.Contains("Torso__TorsoLeft__side_core", shown);
         Assert.Contains("Torso__TorsoLeft__pauldron_core", shown);
-        Assert.DoesNotContain("Torso__TorsoLeft__plate_side", shown);
-        Assert.DoesNotContain("Torso__TorsoLeft__rail", shown); // bolted to the plates: it goes with them
+        Assert.Contains("Torso__TorsoLeft__plate_side", shown); // the armour stays on, burnt: no blocks dropping off
+        Assert.True(SectionVisibility.Charred(Part("Torso__TorsoLeft__plate_side"), d.IsDestroyed));
+        Assert.False(SectionVisibility.Charred(Part("Torso__TorsoLeft__side_core"), d.IsDestroyed)); // the frame keeps its colour
+        Assert.False(SectionVisibility.Charred(Part("Torso__TorsoRight__plate_side"), d.IsDestroyed));
         Assert.Contains("Torso__ArmLeft__stump_l__wreck", shown);
         Assert.DoesNotContain("ElbowL__ArmLeft__fist", shown);
         Assert.Contains("Torso__TorsoRight__plate_side", shown);
@@ -88,15 +91,18 @@ public class SectionVisibilityTests
     }
 
     [Fact]
-    public void ALostLeg_KeepsItsFrameAndJoints_AndLosesItsArmour()
+    public void ALostLeg_KeepsAllItsParts_TheArmourBurnt()
     {
         var d = Fresh();
         Destroy(d, MechSection.LegLeft);
         var shown = Shown(d);
         foreach (string kept in new[] { "HipL__LegLeft__hip_drum", "HipL__LegLeft__thigh_core", "KneeL__LegLeft__ankle_neck", "AnkleL__LegLeft__ankle_ball" })
             Assert.Contains(kept, shown);
-        foreach (string lost in new[] { "HipL__LegLeft__plate_thigh", "KneeL__LegLeft__knee_cap", "AnkleL__LegLeft__plate_foot" })
-            Assert.DoesNotContain(lost, shown);
+        foreach (string burnt in new[] { "HipL__LegLeft__plate_thigh", "KneeL__LegLeft__knee_cap", "AnkleL__LegLeft__plate_foot" })
+        {
+            Assert.Contains(burnt, shown);
+            Assert.True(SectionVisibility.Charred(Part(burnt), d.IsDestroyed));
+        }
         Assert.Contains("HipR__LegRight__plate_thigh", shown);
     }
 
@@ -114,7 +120,8 @@ public class SectionVisibilityTests
     public void EverythingLost_ThenAFreshMech_IsPristineAgain()
     {
         var all = Shown(_ => true);
-        Assert.DoesNotContain(all, n => n.Contains("plate_") && !n.Contains("__None__"));
+        Assert.DoesNotContain(all, n => n.Contains("Arm") && !n.Contains("__wreck") && !n.StartsWith("Torso__")); // the arms are off
+        Assert.Contains(all, n => n.Contains("plate_") && n.Contains("__Torso")); // torso and leg armour stays on, burnt
         Assert.Contains("Pelvis__None__plate_pelvis", all); // parts without a section never hide
         Assert.Contains("Torso__Torso__centre_core", all);
         Assert.Equal(Shown(_ => false).OrderBy(n => n), Shown(Fresh()).OrderBy(n => n));
