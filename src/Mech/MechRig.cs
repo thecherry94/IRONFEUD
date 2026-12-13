@@ -241,6 +241,13 @@ public sealed class MechRig
                 case MechModel.Barbican: r.DressBarbican(t); break;
                 default: r.DressBascinet(t); break;
             }
+        // A modelled rig has no box head to carry the camera mount: the pilot's eyes sit where the cockpit is hit.
+        // (Without it the cockpit view of every modelled chassis threw on each tick and the camera stood still.)
+        if (r.CamMount == null)
+        {
+            Vector3 eye = t.CockpitHitOffset.ToGodot() / s;
+            r.CamMount = Group(r.Head, "CamMount", eye.X, eye.Y, eye.Z);
+        }
         for (int i = 0; i < t.Loadout.Length; i++)
         {
             if (r.Weapons.ContainsKey(i)) continue; // a weapon model is on this mount

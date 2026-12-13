@@ -23,6 +23,25 @@ public partial class CameraRig : Camera3D
     /// <summary>Mechs the overview frames.</summary>
     public IReadOnlyList<MechNode>? Mechs;
 
+    /// <summary>How fast the chase camera's height follows the ground under the mech, 1/s (lower glides over bumps).</summary>
+    [Export(PropertyHint.Range, "0.5,10,0.1")] public float ChaseHeightFollow { get; set; } = 2f;
+
+    /// <summary>The same for the cockpit view; it has to stay with the mech, so it is quicker.</summary>
+    [Export(PropertyHint.Range, "0.5,10,0.1")] public float CockpitHeightFollow { get; set; } = 5f;
+
+    /// <summary>Share of the stride's bob and sway that reaches the cockpit view (1 = bolted to the head).</summary>
+    [Export(PropertyHint.Range, "0,1,0.05")] public float CockpitBob { get; set; } = 0.6f;
+
+    /// <summary>
+    /// Share of the footfall and hit jolt that reaches the chase camera. None by default: the outside view is the
+    /// steady one, the stomp is felt in the cockpit (Philipp, 2026-12-13, after the genre's habit).
+    /// </summary>
+    [Export(PropertyHint.Range, "0,1,0.05")] public float Shake { get; set; }
+
+    /// <summary>Ground height at (x, z): keeps the chase camera out of the terrain.</summary>
+    public System.Func<float, float, float>? Ground;
+
+    private readonly IronFeud.Logic.Mech.ViewStabilizer _chaseView = new(), _cockpitView = new();
     private MechNode? _target;
     private Vector3 _chasePos, _chaseLook, _overviewCenter;
     private bool _chaseInit, _overviewInit;
@@ -75,6 +94,8 @@ public partial class CameraRig : Camera3D
             _target.Tag.Visible = mode is CameraMode.Orbit or CameraMode.Overview; // no own tag in your face
         }
         _chaseInit = false;
+        _chaseView.Reset();
+        _cockpitView.Reset();
         ResetPhysicsInterpolation();
     }
 
@@ -121,6 +142,10 @@ public partial class CameraRig : Camera3D
         var body = loco.Body;
         Vector3 pelvis = pose.PelvisPosition.ToGodot();
         float k = loco.Chassis.Scale; // framing follows mech size
+        // The chase views follow the body's path, its height smoothed, not the pelvis: the stride's sway and the
+        // ground's every bump stay with the mech on screen instead of moving the whole picture.
+        _chaseView.HeightFollow = ChaseHeightFollow;
+        Vector3 anchor = Mode == CameraMode.Chase ? _chaseView.Step(body.Position, body.Position, 0f, dt).ToGodot() : Vector3.Zero;
 
         switch (Mode)
         {
@@ -137,21 +162,25 @@ public partial class CameraRig : Camera3D
                 // Only the position is smoothed; the view direction is the aim itself.
                 Vector3 look = Pilot.AimDirection, flat = new Vector3(look.X, 0f, look.Z).Normalized();
                 Vector3 side = flat.Cross(Vector3.Up);
-                Vector3 wantPos = new Vector3(pelvis.X, body.Position.Y, pelvis.Z) + (-flat * 21f + side * 3.5f + Vector3.Up * (13f - look.Y * 6f)) * k;
+                Vector3 wantPos = anchor + (-flat * 21f + side * 3.5f + Vector3.Up * (13f - look.Y * 6f)) * k;
                 if (!_chaseInit)
                 {
                     _chasePos = wantPos;
                     _chaseInit = true;
                 }
                 _chasePos = _chasePos.Lerp(wantPos, 1f - Mathf.Exp(-dt * 6f));
-                Vector3 at = _chasePos + Vector3.Up * (0.35f * pose.Jank);
+                if (Ground != null) _chasePos.Y = Mathf.Max(_chasePos.Y, Ground(_chasePos.X, _chasePos.Z) + 2f);
+                Vector3 at = _chasePos + Vector3.Up * (0.35f * Shake * pose.Jank);
                 LookAtFromPosition(at, at + look, Vector3.Up);
-                RotateObjectLocal(Vector3.Back, 0.006f * pose.Jank);
+                RotateObjectLocal(Vector3.Back, 0.006f * Shake * pose.Jank);
                 break;
             }
             case CameraMode.Cockpit when Pilot?.Mech == _target:
             {
-                Vector3 at = _target.Rig.CamMount.GlobalPosition;
+                // The pilot's eyes ride the head with most of the stride taken out; the view direction is the aim itself.
+                _cockpitView.HeightFollow = CockpitHeightFollow;
+                _cockpitView.Bob = CockpitBob;
+                Vector3 at = _cockpitView.Step(body.Position, _target.Rig.CamMount.GlobalPosition.ToLogic(), MathUtil.Heading(pose.AimDirection), dt).ToGodot();
                 LookAtFromPosition(at, at + Pilot.AimDirection, Vector3.Up);
                 break;
             }
@@ -159,8 +188,8 @@ public partial class CameraRig : Camera3D
             {
                 float dir = body.Psi + body.Twist + loco.Secondary.TorsoYaw.X * 0.5f;
                 Vector3 fwd = MathUtil.Forward(dir).ToGodot(), right = MathUtil.Right(dir).ToGodot();
-                Vector3 wantPos = new Vector3(pelvis.X, body.Position.Y, pelvis.Z) - (fwd * 21f - right * 3.5f - Vector3.Up * (13f - body.Aim * 6f)) * k;
-                Vector3 wantLook = new Vector3(pelvis.X, body.Position.Y, pelvis.Z) + (fwd * 18f + right * 1.75f + Vector3.Up * (6f + body.Aim * 16f)) * k;
+                Vector3 wantPos = anchor - (fwd * 21f - right * 3.5f - Vector3.Up * (13f - body.Aim * 6f)) * k;
+                Vector3 wantLook = anchor + (fwd * 18f + right * 1.75f + Vector3.Up * (6f + body.Aim * 16f)) * k;
                 if (!_chaseInit)
                 {
                     _chasePos = wantPos;
@@ -169,8 +198,8 @@ public partial class CameraRig : Camera3D
                 }
                 _chasePos = _chasePos.Lerp(wantPos, 1f - Mathf.Exp(-dt * 4f));
                 _chaseLook = _chaseLook.Lerp(wantLook, 1f - Mathf.Exp(-dt * 6f));
-                LookAtFromPosition(_chasePos + Vector3.Up * (0.35f * pose.Jank), _chaseLook, Vector3.Up);
-                RotateObjectLocal(Vector3.Back, 0.006f * pose.Jank);
+                LookAtFromPosition(_chasePos + Vector3.Up * (0.35f * Shake * pose.Jank), _chaseLook, Vector3.Up);
+                RotateObjectLocal(Vector3.Back, 0.006f * Shake * pose.Jank);
                 break;
             }
             case CameraMode.Cockpit:

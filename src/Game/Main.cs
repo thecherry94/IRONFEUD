@@ -227,7 +227,7 @@ public partial class Main : Node3D
         // With an AI in the leader's seat the mission is watched like a watch match (Tab, cameras), not flown.
         _player = mode is GameMode.Range or GameMode.Play1v1 or GameMode.Play2v2 || mode == GameMode.Mission && !_aiLead ? _battlefield.Mechs[0] : null;
 
-        _camera = new CameraRig { Name = "Camera", Mechs = _battlefield.Mechs };
+        _camera = new CameraRig { Name = "Camera", Mechs = _battlefield.Mechs, Ground = battle.Map.Height };
         _session.AddChild(_camera);
         _camera.MakeCurrent();
         _camera.SetMode(_cameraOverride ?? (_player != null ? CameraMode.Chase : mode is GameMode.Parade or GameMode.Lineup ? CameraMode.Orbit : CameraMode.Overview));
