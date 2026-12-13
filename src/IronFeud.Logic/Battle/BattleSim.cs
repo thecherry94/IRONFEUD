@@ -52,6 +52,19 @@ public sealed class BattleUnit
     /// <summary>Footprint radius for mech-vs-mech and mech-vs-block collision.</summary>
     public float Radius => 3f * Chassis.Scale;
 
+    /// <summary>Where this unit is in the way: its feet, or for a wreck that has gone over the middle of where it lies.</summary>
+    public Vector3 Footprint => IsOut ? Sim.Locomotion.WreckCenter : Position;
+
+    /// <summary>A lying wreck is longer than a standing mech is wide.</summary>
+    public float FootprintRadius => IsOut && Sim.Locomotion.Falling ? 1.3f * Radius : Radius;
+
+    /// <summary>
+    /// Can this mech walk over <paramref name="wreck"/>? A wreck that lies flat is stepped over by a mech two weight
+    /// classes up (a heavy over a light, an assault over a light or a medium); everything else walks round it.
+    /// </summary>
+    public bool StepsOver(BattleUnit wreck) =>
+        wreck.IsOut && wreck.Sim.Locomotion.FallDown && (int)Chassis.Class - (int)wreck.Chassis.Class >= 2;
+
     public HitVolume Volume(MechSection s) => Sim.Pose.HitVolumes[(int)s];
 
     /// <summary>
@@ -682,11 +695,11 @@ public sealed class BattleSim
         Vector3 fwd = MathUtil.Forward(heading);
         foreach (var w in Units)
         {
-            if (!w.IsOut || w == u) continue;
-            Vector3 rel = w.Position - u.Position;
+            if (!w.IsOut || w == u || u.StepsOver(w)) continue;
+            Vector3 rel = w.Footprint - u.Position;
             rel.Y = 0f;
             float along = Vector3.Dot(rel, fwd), lateral = MathF.Abs(fwd.X * rel.Z - fwd.Z * rel.X);
-            if (along > 0f && along < length + w.Radius && lateral < u.Radius + w.Radius) return false;
+            if (along > 0f && along < length + w.FootprintRadius && lateral < u.Radius + w.FootprintRadius) return false;
         }
         foreach (var s in Structures)
         {
@@ -749,10 +762,10 @@ public sealed class BattleSim
         for (int j = i + 1; j < Units.Count; j++)
         {
             BattleUnit a = Units[i], b = Units[j];
-            Vector3 d = b.Position - a.Position;
+            Vector3 d = b.Footprint - a.Footprint;
             d.Y = 0f;
-            float dist = d.Length(), min = a.Radius + b.Radius;
-            if (dist >= min || dist < 1e-3f || a.IsOut && b.IsOut || PassesOver(a, b) || PassesOver(b, a)) continue;
+            float dist = d.Length(), min = a.FootprintRadius + b.FootprintRadius;
+            if (dist >= min || dist < 1e-3f || a.IsOut && b.IsOut || PassesOver(a, b) || PassesOver(b, a) || a.StepsOver(b) || b.StepsOver(a)) continue;
             Vector3 n = d / dist;
             float push = min - dist;
             float wa = a.IsOut ? 0f : b.IsOut ? 1f : 0.5f;

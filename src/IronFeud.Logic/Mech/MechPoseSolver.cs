@@ -12,9 +12,17 @@ namespace IronFeud.Logic.Mech;
 public static class MechPoseSolver
 {
     /// <param name="collapse">0..1 slump of a mech that is out (pelvis drops and pitches, arms hang).</param>
+    /// <param name="fallTilt">A wreck going over: its angle from upright, radians (0 = standing), about its feet.</param>
+    /// <param name="fallHeading">World heading it falls toward.</param>
     public static void Solve(MechPose pose, BodyState body, GaitController gait, SecondaryMotion sec, MechChassis t, float time,
-        float collapse = 0f, float collapseRoll = 0f, float aimSteadiness = 1f)
+        float collapse = 0f, float collapseRoll = 0f, float aimSteadiness = 1f, float fallTilt = 0f, float fallHeading = 0f)
     {
+        // The whole body turns over about the point between its feet; everything below is built upright and tipped.
+        bool falling = fallTilt > 0f;
+        Quaternion fall = falling
+            ? Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, MathUtil.Forward(fallHeading))), fallTilt)
+            : Quaternion.Identity;
+        float limp = MathUtil.Smoothstep(0.15f, 0.9f, fallTilt);
         float p = gait.Phase, g = gait.G;
         float jn = sec.Jank(time, t);
         float c0 = MathF.Cos(MathUtil.Tau * p);
@@ -30,17 +38,33 @@ public static class MechPoseSolver
         // the hips ride higher (straighter legs) and the body leans into the run.
         float bob = -0.17f * s * t.Bob * g * (1f + 0.8f * run) * MathF.Cos(MathUtil.Tau * (2f * p - MathUtil.Lerp(0.1f, gait.Duty, run)));
         float hipRaise = 0.25f * s * run;
-        float drop = t.CollapseDrop * collapse;
-        pose.PelvisPosition = body.Position + sway + new Vector3(0f, t.HipHeight + hipRaise + bob + sec.BounceY.X + 0.09f * s * jn - drop, 0f);
+        // A toppling wreck keeps most of its height (it goes over, it does not sit down first).
+        float drop = t.CollapseDrop * collapse * (falling ? 0.25f : 1f);
+        pose.PelvisPosition = body.Position + Vector3.Transform(sway + new Vector3(0f, t.HipHeight + hipRaise + bob + sec.BounceY.X + 0.09f * s * jn - drop, 0f), fall);
         // Lean into climbs (and back a little going downhill), a hint only: more reads as rocking.
         float slopeLean = MathUtil.Clamp(0.2f * body.Slope, -0.12f, 0.12f);
         float pelvisLean = -0.03f - 0.1f * run - slopeLean;
-        pose.PelvisRotation = Rot.Yxz(pelvisLean - 0.3f * collapse, body.Psi - 0.07f * t.Sway * g * walkSway * c0, 0.025f * t.Sway * g * walkSway * cs - collapseRoll * collapse);
+        pose.PelvisRotation = fall * Rot.Yxz(pelvisLean - 0.3f * collapse, body.Psi - 0.07f * t.Sway * g * walkSway * c0, 0.025f * t.Sway * g * walkSway * cs - collapseRoll * collapse);
 
         // Foot targets first. If a planted leg would have to over-extend, the hips crouch (smoothed, at most 30 % of a
         // leg length) instead of snapping down. Swinging feet don't count: their targets jump around and they may
         // simply fall short in the air (the target clamp below).
         FootTarget target0 = Target(0, gait, body, t, collapse), target1 = Target(1, gait, body, t, collapse);
+        if (falling)
+        {
+            // The legs go over with the body and buckle on the way down, one more than the other; a foot that the
+            // turn would push into the ground stays on it.
+            FootTarget Tip(FootTarget target, float buckle)
+            {
+                Vector3 rel = target.Ankle - body.Position;
+                rel.Y += buckle * limp * t.LegLength;
+                target.Ankle = body.Position + Vector3.Transform(rel, fall);
+                target.Ankle.Y = MathF.Max(target.Ankle.Y, body.Position.Y + 0.5f * t.AnkleHeight);
+                return target;
+            }
+            target0 = Tip(target0, 0.4f);
+            target1 = Tip(target1, 0.22f);
+        }
         float reach = 0.97f * t.LegLength, need = 0f;
         for (int i = 0; i < 2; i++)
         {
@@ -72,7 +96,16 @@ public static class MechPoseSolver
         for (int i = 0; i < 2; i++)
         {
             float side = i == 0 ? 1f : -1f;
-            pose.Shoulders[i] = Rot.Yxz(body.Aim + body.ArmPitch - sec.Arms[i].X - 0.6f * collapse, body.ArmYaw, 0f);
+            float shoulderPitch = body.Aim + body.ArmPitch - sec.Arms[i].X - 0.6f * collapse;
+            if (limp > 0f)
+            {
+                // Limp arms hang toward the ground, whichever way the torso now lies (as far as the shoulder turns).
+                Vector3 down = Vector3.Transform(-Vector3.UnitY, Quaternion.Inverse(torsoRot));
+                float hang = MathUtil.Clamp(MathF.Atan2(down.Z, -down.Y), -2.4f, 2.4f);
+                if (Vector3.Dot(Vector3.Transform(-Vector3.UnitY, Rot.Yxz(hang, 0f, 0f)), down) < Vector3.Dot(Vector3.Transform(-Vector3.UnitY, Rot.Yxz(-hang, 0f, 0f)), down)) hang = -hang;
+                shoulderPitch = MathUtil.Lerp(shoulderPitch, hang + 0.5f * sec.Arms[i].X, limp);
+            }
+            pose.Shoulders[i] = Rot.Yxz(shoulderPitch, body.ArmYaw * (1f - limp), 0f);
             float elbowJank = i == 0 ? 0.02f * jn : -0.02f * jn;
             pose.Elbows[i] = Rot.X(-(sec.Elbows[i].X * 0.25f + elbowJank));
 
@@ -145,7 +178,7 @@ public static class MechPoseSolver
             Vector3 d = Sanitize(Vector3.Transform(target.Ankle - rootWorld, pelvisInv), t.LegLength, collapse);
 
             // Foot orientation is world-space: it keeps its planted yaw while the body turns over it.
-            Quaternion footWorld = Rot.YawOnSlope(target.Yaw, target.Normal) * Rot.X(-target.Pitch);
+            Quaternion footWorld = fall * Rot.YawOnSlope(target.Yaw, target.Normal) * Rot.X(-target.Pitch);
             lp.Target = target;
             lp.HipWorld = rootWorld;
             if (t.Legs == LegLayout.Digitigrade)

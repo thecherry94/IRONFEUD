@@ -169,8 +169,12 @@ public class DamageTests
         Assert.Equal(4.2f * 0.45f, sim.Locomotion.Body.V, 3);
     }
 
+    /// <summary>
+    /// Since 2026-12-13 a wreck goes over instead of slumping on the spot (WreckFallTests): killed at a run it slides
+    /// on a little, feet and body together, and then lies still. It never fires again.
+    /// </summary>
     [Fact]
-    public void TorsoDestroyed_Collapses_WithoutSlidingFeet_AndStopsFiring()
+    public void TorsoDestroyed_GoesOver_ComesToRest_AndStopsFiring()
     {
         var sim = NewSim();
         Run(sim, new MechInput { Throttle = 1f }, 4f);
@@ -178,17 +182,19 @@ public class DamageTests
         var r = sim.ApplyHit(MechSection.Torso, 100f);
         Assert.Equal(MechStatus.Destroyed, r.StatusAfter);
 
-        var plants = new[] { sim.Locomotion.Gait.Legs[0].Plant.Position, sim.Locomotion.Gait.Legs[1].Plant.Position };
         Vector3 bodyAt = sim.Locomotion.Body.Position;
-        Run(sim, new MechInput { Throttle = 1f, FireMask = 0b11 }, 3f);
+        Vector3[] feet = { sim.Locomotion.Gait.Legs[0].Plant.Position - bodyAt, sim.Locomotion.Gait.Legs[1].Plant.Position - bodyAt };
+        Run(sim, new MechInput { Throttle = 1f, FireMask = 0b11 }, 4f);
+        Vector3 rest = sim.Locomotion.Body.Position;
+        Run(sim, new MechInput { Throttle = 1f, FireMask = 0b11 }, 1f);
 
+        Assert.True(sim.Locomotion.FallDown);
         Assert.True(sim.Pose.PelvisPosition.Y < standingY - 2f);
-        Assert.Equal(bodyAt, sim.Locomotion.Body.Position);
-        Assert.Equal(plants[0], sim.Locomotion.Gait.Legs[0].Plant.Position);
-        Assert.Equal(plants[1], sim.Locomotion.Gait.Legs[1].Plant.Position);
+        Assert.Equal(rest, sim.Locomotion.Body.Position);
+        Assert.InRange(Vector3.Distance(rest, bodyAt), 0.2f, 12f);
+        for (int i = 0; i < 2; i++)
+            Assert.InRange(Vector3.Distance(sim.Locomotion.Gait.Legs[i].Plant.Position - rest, feet[i]), 0f, 0.05f); // the feet slid with it
         Assert.Empty(sim.Shots);
-        foreach (var leg in sim.Pose.Legs)
-            Assert.True(Vector3.Distance(leg.Target.Ankle, leg.AnkleWorld) < 0.01f, "IK still reaches the planted feet");
     }
 
     [Fact]

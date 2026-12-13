@@ -71,6 +71,29 @@ public sealed class MechLocomotion
     /// <summary>0..1 eased progress of the slump.</summary>
     public float CollapseAmount => Collapsed ? Core.MathUtil.Smoothstep(0f, Chassis.CollapseTime, CollapseTime) : 0f;
 
+    /// <summary>
+    /// A wreck going over: the body topples as one mass about its feet toward <see cref="FallHeading"/>.
+    /// <see cref="FallTilt"/> is its angle from upright, radians; it ends when the hull lies on the ground
+    /// (<see cref="FallDown"/>). A mech that only slumps (both legs shot away) never tilts.
+    /// </summary>
+    public bool Falling { get; private set; }
+    public float FallHeading { get; private set; }
+    public float FallTilt { get; private set; }
+    public float FallRate { get; private set; }
+    public bool FallDown { get; private set; }
+
+    /// <summary>The hull struck the ground this tick: how fast, m/s (0 otherwise). For dust, sound and the shake.</summary>
+    public float WreckImpact { get; private set; }
+
+    /// <summary>Where the wreck is for whoever has to walk round it: its feet while it stands, the middle of the hull once it lies.</summary>
+    public Vector3 WreckCenter => Falling ? Body.Position + Core.MathUtil.Forward(FallHeading) * (0.6f * Chassis.HipHeight * System.MathF.Sin(FallTilt)) : Body.Position;
+
+    /// <summary>Slowest a wreck starts to go over, rad/s, and the fastest a hit or its own speed can throw it.</summary>
+    public const float MinFallRate = 0.35f, MaxFallRate = 2.6f;
+
+    private Vector3 _slide;
+    private bool _bounced;
+
     public MechLocomotion(MechChassis chassis, uint seed = 1)
     {
         Chassis = chassis;
@@ -89,7 +112,30 @@ public sealed class MechLocomotion
         Solve();
     }
 
-    /// <summary>Stops the mech for good. Swinging feet are put down where they are so nothing slides.</summary>
+    /// <summary>
+    /// Stops the mech for good and throws it over. <paramref name="push"/> is the turning rate the killing blow
+    /// gives it (a planar vector, rad/s, pointing the way it is thrown); its own speed adds to that, and it slides
+    /// on a little. Swinging feet are put down where they are.
+    /// </summary>
+    public void Topple(Vector3 push)
+    {
+        if (Collapsed) return;
+        float length = System.MathF.Max(1f, Chassis.HipHeight);
+        Vector3 velocity = Core.MathUtil.Forward(Body.Psi) * Body.V;
+        Vector3 turn = push + velocity / length;
+        turn.Y = 0f;
+        // Barely pushed and standing still, it goes the way its torso was leaning: forward.
+        if (turn.Length() < 0.05f) turn = Core.MathUtil.Forward(Body.Psi + Body.Twist) * MinFallRate;
+        float rate = Core.MathUtil.Clamp(turn.Length(), MinFallRate, MaxFallRate);
+        Falling = true;
+        FallHeading = Core.MathUtil.Heading(turn);
+        FallRate = rate;
+        FallTilt = 0f;
+        _slide = 0.5f * velocity;
+        Collapse(0f);
+    }
+
+    /// <summary>Stops the mech for good in a slump on the spot, leaning <paramref name="roll"/> to a side. Swinging feet are put down where they are so nothing slides.</summary>
     public void Collapse(float roll)
     {
         if (Collapsed) return;
@@ -113,6 +159,7 @@ public sealed class MechLocomotion
         Time += h;
         JetsBurning = false;
         LandingSpeed = 0f;
+        WreckImpact = 0f;
         if (Collapsed)
         {
             if (Body.Airborne)
@@ -125,6 +172,7 @@ public sealed class MechLocomotion
             CollapseTime += h;
             Body.V = Body.Acc = Body.Omega = 0f;
             Gait.G = System.MathF.Max(0f, Gait.G - h);
+            if (Falling) StepFall(h);
             Secondary.StepCollapsed(h);
             Solve();
             return;
@@ -282,5 +330,41 @@ public sealed class MechLocomotion
     private float _groundVel, _supportLag;
     private Vector3 _airVel;
 
-    private void Solve() => MechPoseSolver.Solve(Pose, Body, Gait, Secondary, Chassis, Time, CollapseAmount, CollapseRoll, AimSteadiness);
+    private void Solve() => MechPoseSolver.Solve(Pose, Body, Gait, Secondary, Chassis, Time, CollapseAmount, CollapseRoll, AimSteadiness, FallTilt, FallHeading);
+
+    /// <summary>
+    /// The topple: an inverted pendulum about the feet (gravity over the hip height), sliding on with what speed it
+    /// had. The hull lands when it is down to its own thickness above the ground where it comes to lie, bounces once
+    /// if it came down hard, and stays.
+    /// </summary>
+    private void StepFall(float h)
+    {
+        float speed = _slide.Length();
+        if (speed > 0f)
+        {
+            Vector3 step = _slide * h;
+            Body.Position = Ground.OnGround(Body.Position + step);
+            foreach (var leg in Gait.Legs) leg.Plant = new FootPlant(Ground.OnGround(leg.Plant.Position + step), leg.Plant.Yaw);
+            _slide *= System.MathF.Max(0f, 1f - 2f * Chassis.Decel * h / speed);
+        }
+        if (FallDown) return;
+        float length = System.MathF.Max(1f, Chassis.HipHeight);
+        FallRate += 9.81f / length * System.MathF.Sin(System.MathF.Max(FallTilt, 0f)) * h;
+        FallTilt += FallRate * h;
+        Vector3 hull = Body.Position + Core.MathUtil.Forward(FallHeading) * (length * System.MathF.Sin(FallTilt));
+        float rest = Ground.HeightAt(hull.X, hull.Z) + 0.8f * Chassis.TorsoHitRadius - Body.Position.Y;
+        float lying = System.MathF.Acos(Core.MathUtil.Clamp(rest / length, -0.3f, 0.95f));
+        if (FallTilt < lying) return;
+        FallTilt = lying;
+        WreckImpact = length * System.MathF.Abs(FallRate);
+        if (!_bounced && FallRate > 1.2f)
+        {
+            _bounced = true;
+            FallRate *= -0.22f;
+            return;
+        }
+        FallRate = 0f;
+        FallDown = true;
+        _slide *= 0.4f;
+    }
 }

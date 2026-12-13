@@ -207,6 +207,8 @@ public sealed class MechSim
         var report = Damage.Apply(struck, amount, facing, spec?.VsArmor ?? 1f, spec?.VsStructure ?? 1f);
         if (report.Ignored) return report;
         if (report.SectionDestroyed) CookOff(ref report);
+        // What the blow does to the body if this is the one that finishes it (see ApplyDamageEffects).
+        _blow = travel is { } way ? new Vector3(way.X, 0f, way.Z) * (amount * (spec?.Impact ?? 1f)) : Vector3.Zero;
         Locomotion.Secondary.ApplyHit(report.Amount);
         if (report.SectionDestroyed) Locomotion.Secondary.ApplySectionLoss(report.Applied, travel is not { } t || Vector3.Dot(t, TorsoFacing) < 0f);
         Drain(amount * (spec?.Impact ?? 1f), travel);
@@ -249,6 +251,18 @@ public sealed class MechSim
         foreach (var side in new[] { MechSection.TorsoLeft, MechSection.TorsoRight })
             if (Damage.IsDestroyed(side)) sinks -= LostSideTorsoSinks;
         Weapons.DissipationFactor = MathF.Max(0.1f, sinks);
-        if (IsOut) Locomotion.Collapse(Locomotion.Secondary.RandomSigned() * 0.6f);
+        if (!IsOut || Locomotion.Collapsed) return;
+        // How it goes down says how it died. Both legs gone: it drops onto its hull where it stands. The pilot
+        // killed: the machine powers down and falls the way it was going. Otherwise it is thrown over by the blow
+        // that finished it, harder the lighter it is (its stability budget stands for its mass).
+        if (Damage.Legless) Locomotion.Collapse(Locomotion.Secondary.RandomSigned() * 0.6f);
+        else if (Damage.Status == MechStatus.PilotKilled) Locomotion.Topple(Vector3.Zero);
+        else Locomotion.Topple(_blow * (BlowTurn / Chassis.StabilityMax));
+        _blow = Vector3.Zero;
     }
+
+    /// <summary>Turning rate a killing blow gives a wreck per unit of impact over its stability budget, rad/s.</summary>
+    public const float BlowTurn = 1.6f;
+
+    private Vector3 _blow;
 }
