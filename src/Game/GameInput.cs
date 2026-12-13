@@ -18,7 +18,7 @@ public static class GameInput
         ("weapon_prev", Key.Bracketleft), ("weapon_next", Key.Bracketright),
         // Cameras and inspection (1-4 pick a camera only when watching: piloting, they fire groups; V cycles).
         ("cam_chase", Key.Key1), ("cam_cockpit", Key.Key2), ("cam_orbit", Key.Key3), ("cam_overview", Key.Key4), ("cam_cycle", Key.V),
-        ("select_next", Key.Tab), ("cycle_personality", Key.K), ("bookmark", Key.B),
+        ("select_next", Key.Tab), ("cycle_personality", Key.K), ("cycle_skill", Key.J), ("bookmark", Key.B),
         ("debug_draw", Key.F3), ("ai_overlay", Key.F4),
         // Mission: pick a target, orders to the lancemates
         ("target_select", Key.T), ("order_attack", Key.E), ("order_form", Key.Z), ("order_hold", Key.H), ("order_free", Key.Y), ("order_objective", Key.N),

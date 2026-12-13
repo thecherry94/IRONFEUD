@@ -71,6 +71,9 @@ public sealed partial class AiPilot
 
     public Personality Personality;
 
+    /// <summary>How good this pilot is (see <see cref="PilotSkill"/>); Specialist unless set.</summary>
+    public PilotSkill Skill = PilotSkill.Specialist;
+
     /// <summary>Set from the chassis class on the first tick.</summary>
     public AiRole Role { get; private set; } = AiRole.Flex;
 
@@ -175,7 +178,8 @@ public sealed partial class AiPilot
             _damageBy[attacker] = _damageBy.GetValueOrDefault(attacker) + damage;
             // Hit by something close that isn't the target: re-think now, not at the next 0.35 s tick (in lance games a
             // light's point-blank burst killed 4 of 13 heavies busy with a far target before they turned on it).
-            if (attacker != Target && _me != null && MathUtil.PlanarDistance(attacker.Position, _me.Position) < 150f) _thinkTimer = 0f;
+            // A green pilot takes a moment to realise it (Skill.Notice).
+            if (attacker != Target && _me != null && MathUtil.PlanarDistance(attacker.Position, _me.Position) < 150f) _thinkTimer = MathF.Min(_thinkTimer, Skill.Notice);
         }
         if (Role == AiRole.Flex) _relocate = true; // spotted: shoot and move
         if (attacker == null) return;
@@ -347,7 +351,7 @@ public sealed partial class AiPilot
         // Not in the prototype: the urge to retreat fades after 10 s without damage, otherwise two hurt pilots
         // hide from each other forever.
         float nerve = MathF.Exp(-MathF.Max(0f, _now - _lastHurt - 10f) / 12f);
-        Scores[(int)AiAction.Retreat] = hp < 0.45f && !Pressing ? ((0.45f - hp) * 2.6f + 0.15f + (vis && dist < p.Range * 0.8f ? 0.15f : 0f)) * nerve : 0f;
+        Scores[(int)AiAction.Retreat] = hp < Skill.RetreatAt && !Pressing ? ((Skill.RetreatAt - hp) * 2.6f + 0.15f + (vis && dist < p.Range * 0.8f ? 0.15f : 0f)) * nerve : 0f;
         Scores[(int)AiAction.Search] = k == null ? 0.6f : age >= 4f ? 0.55f : 0f;
         Scores[(int)Action] += 0.12f; // commitment bonus: prevents flip-flopping
 
@@ -399,7 +403,7 @@ public sealed partial class AiPilot
         // lag): a light running across your nose at close range is genuinely hard to hit.
         Sigma = 0.006f + 0.014f * MathF.Abs(me.Sim.Locomotion.Body.V) / me.Chassis.VMax
                        + 0.03f * MathF.Max(0f, heat - 0.45f) + 0.12f * (k != null ? Crossing(me, k) : 0f);
-        Sigma *= Personality.AimError * (1f + 1.5f * (1f - me.Sim.SensorQuality)); // damaged sensors blur the aim
+        Sigma *= Personality.AimError * Skill.AimError * (1f + 1.5f * (1f - me.Sim.SensorQuality)); // damaged sensors blur the aim
         if (Target != null && b.Marked(me.Team, Target)) Sigma *= MarkedAimFactor; // the designator's ranging helps
         _errYaw = _rng.NextGaussian() * Sigma;
         _errPitch = _rng.NextGaussian() * Sigma * 0.6f;
@@ -595,9 +599,9 @@ public sealed partial class AiPilot
                       + 1.2f * danger
                       // Whatever is at my back, or just shot me there, comes first.
                       + (d < 200f ? 0.6f * HitFacing.RearWeight(me.Sim.TorsoFacing, me.Position - k.Position) : 0f)
-                      + (e == _rearAttacker && _now - _rearHitAt < 6f ? 1f : 0f)
+                      + (e == _rearAttacker && _now - _rearHitAt < 6f ? Skill.Awareness : 0f)
                       // Whoever is hurting us now, from any side (8 damage in the last few seconds is worth +0.6).
-                      + MathF.Min(1.2f, 0.075f * _damageBy.GetValueOrDefault(e))
+                      + Skill.Awareness * MathF.Min(1.2f, 0.075f * _damageBy.GetValueOrDefault(e))
                       // Anything within 150 m is a threat by being there (up to +0.8 point blank): the kill on offer far
                       // away waits. Hit by a light at 100-250 m, heavies took 1.7-2.4 s to turn on it and 5 of 23 died.
                       + (d < 150f ? 0.8f * (1f - d / 150f) : 0f)
@@ -1390,7 +1394,8 @@ public sealed partial class AiPilot
         float d = MathUtil.PlanarDistance(me.Position, k.Position);
         float tof = shell != null ? d / shell.MuzzleVelocity : 0f;
         // Extrapolate a lost contact for at most 2 s: further out the guess is worse than the last sighting.
-        Vector3 lead = k.Position + k.Velocity * (MathF.Min(age, 2f) + tof);
+        // A green pilot applies only part of the lead: its shots land where the target was.
+        Vector3 lead = k.Position + k.Velocity * ((MathF.Min(age, 2f) + tof) * Skill.Lead);
         float bearing = MathUtil.Heading(lead - me.Position);
         float needTwist = MathUtil.WrapAngle(bearing + _errYaw - body.Psi);
         if (MathF.Abs(needTwist) > c.TwistMax * 0.9f && dist < 8f) input.Turn = MathUtil.Clamp(needTwist * 2f, -1f, 1f);
@@ -1429,10 +1434,10 @@ public sealed partial class AiPilot
 
         me.LockCandidate = aim;
         input.FireMask |= GuidedFire(me, d);
-        if (!k.Visible || _now - k.FirstSeen < p.Reaction || TwistingAway) return input;
+        if (!k.Visible || _now - k.FirstSeen < p.Reaction * Skill.Reaction || TwistingAway) return input;
 
         // Fire discipline: alignment, range, heat budget, clear line of fire.
-        float heatCap = Action == AiAction.Retreat ? p.HeatLimit + 0.05f : p.HeatLimit;
+        float heatCap = (Action == AiAction.Retreat ? p.HeatLimit + 0.05f : p.HeatLimit) + Skill.HeatOver;
         float heatAfter = weapons.Heat;
         // Save heat for a heavy gun that is (nearly) loaded, or the light weapons keep it from ever firing.
         float reserve = 0f;
@@ -1458,9 +1463,9 @@ public sealed partial class AiPilot
             bool arm = !weapons.Mounts[i].OnTorso; // arm weapons fire along the arms' aim
             if (spec.Damage >= HeavyShot)
             {
-                if (!Aligned(sim.Pose, point, 0.003f, 0.8f * k.Radius, arm) || Crossing(me, k) > 0.05f && d > 90f) continue;
+                if (!Aligned(sim.Pose, point, 0.003f * Skill.Trigger, 0.8f * k.Radius * Skill.Trigger, arm) || Crossing(me, k) > 0.05f * Skill.Trigger && d > 90f) continue;
             }
-            else if (!Aligned(sim.Pose, point, 0.004f, k.Radius, arm)) continue;
+            else if (!Aligned(sim.Pose, point, 0.004f * Skill.Trigger, k.Radius * Skill.Trigger, arm)) continue;
             // Check the shot that would actually leave: toward the convergence point on the current aim ray (minus the
             // shell's drop: the chord to the impact lies below the arc). Alignment tolerates metres of error at range,
             // which is fine on flat ground but puts the round into a crest the mech is firing over.
@@ -1500,7 +1505,7 @@ public sealed partial class AiPilot
             var spec = weapons.Mounts[i].Spec;
             if (!spec.Guided || !weapons.CanFire(i)) continue;
             if (d < spec.MinRange + 20f || d > spec.EffectiveRange) continue;
-            if (weapons.Heat + spec.Heat >= Personality.HeatLimit) continue;
+            if (weapons.Heat + spec.Heat >= Personality.HeatLimit + Skill.HeatOver) continue;
             mask |= 1u << i;
         }
         if (mask != 0u) Note($"arc missiles on {Target!.Name} at {d:0} m");

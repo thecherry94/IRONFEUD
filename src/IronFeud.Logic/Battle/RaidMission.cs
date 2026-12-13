@@ -54,10 +54,16 @@ public sealed class RaidMission
     private bool _warned;
     private float _nextHunt;
 
+    /// <summary>Who flies what (package 02): the garrison is green, the relief lance is regulars, the raiders are good.</summary>
+    public PilotSkill GuardSkill = PilotSkill.Cadet, ReliefSkill = PilotSkill.Soldier;
+
     /// <param name="lance">Leader first, then the two lancemates.</param>
     /// <param name="leaderAi">Null: the leader is flown from outside (the player).</param>
-    public RaidMission(uint seed, MechModel[]? lance = null, Personality? leaderAi = null, RaidPlan plan = RaidPlan.Split)
+    /// <param name="guards">Skill of the garrison (cadets by default).</param>
+    /// <param name="difficulty">Factor on the damage the leader's mech takes (1 = as it comes).</param>
+    public RaidMission(uint seed, MechModel[]? lance = null, Personality? leaderAi = null, RaidPlan plan = RaidPlan.Split, PilotSkill? guards = null, float difficulty = 1f)
     {
+        if (guards != null) GuardSkill = guards;
         lance ??= DefaultLance;
         Battle = new BattleSim(ArenaMap.Raid(seed), seed * 31u + 5u) { TrackOutcome = false };
         Vector3 start = ArenaMap.RaidStart;
@@ -65,6 +71,7 @@ public sealed class RaidMission
         Vector3 Slot(Vector2 s) => start + MathUtil.Right(heading) * s.X - MathUtil.Forward(heading) * s.Y;
 
         Leader = Battle.AddUnit("Lead", 0, MechChassis.Design(lance[0]), start, heading, leaderAi);
+        Leader.IncomingDamage = difficulty;
         for (int i = 1; i < lance.Length; i++)
             Lancemates.Add(Battle.AddUnit($"Wing-{i}", 0, MechChassis.Design(lance[i]), Slot(Slots[(i - 1) % Slots.Length]), heading, Personality.Balanced));
 
@@ -96,7 +103,7 @@ public sealed class RaidMission
 
     private void Guard(string name, MechModel model, Vector3 at, Vector3 site, Personality p)
     {
-        var u = Battle.AddUnit(name, 1, MechChassis.Design(model), Battle.Map.ClampDestination(at), MathUtil.Heading(ArenaMap.RaidStart - site), p);
+        var u = Battle.AddUnit(name, 1, MechChassis.Design(model), Battle.Map.ClampDestination(at), MathUtil.Heading(ArenaMap.RaidStart - site), p, skill: GuardSkill);
         u.Ai!.Give(PilotOrder.Guard(site, GuardLeash));
     }
 
@@ -144,7 +151,7 @@ public sealed class RaidMission
         for (int i = 0; i < models.Length; i++)
         {
             Vector3 p = at + MathUtil.Right(heading) * ((i - 1.5f) * 26f);
-            Reinforcements.Add(Battle.AddUnit($"Relief-{i + 1}", 1, MechChassis.Design(models[i]), Battle.Map.ClampDestination(p), heading, Personality.Balanced));
+            Reinforcements.Add(Battle.AddUnit($"Relief-{i + 1}", 1, MechChassis.Design(models[i]), Battle.Map.ClampDestination(p), heading, Personality.Balanced, skill: ReliefSkill));
         }
         Notice?.Invoke("Enemy reinforcements have arrived", Reinforcements[0]);
         Hunt();

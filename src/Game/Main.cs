@@ -42,7 +42,7 @@ public partial class Main : Node3D
         "W/S throttle · X stop · A/D turn legs · mouse aim · C center torso · Space jets · LMB/RMB/MMB or 1-6 fire · V camera · P pause · R restart · M next chassis\n" +
         "T select the enemy or objective at the reticle · E wing attacks it · Z form on me · H hold here · Y free · N wing takes the other objective";
     private const string WatchHelp =
-        "Tab next mech · B bookmark this moment · K change its personality · 1 chase · 2 cockpit · 3 orbit · 4 overview (drag / wheel) · F3 gait debug · F4 AI overlay · R restart · T next map (no man's land / hills / flat) · P pause · O slow-mo\n" + ModeKeys;
+        "Tab next mech · B bookmark this moment · K change its personality · J its skill · 1 chase · 2 cockpit · 3 orbit · 4 overview (drag / wheel) · F3 gait debug · F4 AI overlay · R restart · T next map (no man's land / hills / flat) · P pause · O slow-mo\n" + ModeKeys;
     private const string ParadeHelp =
         "Tab next mech · 1 chase · 2 cockpit · 3 orbit (drag / wheel) · 4 overview · F3 gait debug · O slow-mo (¼ speed) · P pause · R restart · T next map (no man's land / hills / flat)\n" + ModeKeys;
 
@@ -60,6 +60,12 @@ public partial class Main : Node3D
     private MapKind _map = MapKind.NoMansLand;
     private CameraMode? _cameraOverride;
     private readonly Dictionary<string, Personality> _personalities = new();
+
+    /// <summary>Pilot skills by "mode:unit" (J in a watch mode) or "mode:Alpha" / "mode:Bravo" (--skill).</summary>
+    private readonly Dictionary<string, PilotSkill> _skills = new();
+    private readonly List<(string? Side, PilotSkill Skill)> _skillArgs = new();
+    private PilotSkill? _guardSkill;
+    private float _difficulty = 1f;
 
     private Node3D? _session;
     private Battlefield _battlefield = null!;
@@ -128,6 +134,18 @@ public partial class Main : Node3D
                 case "--camera=overview": _cameraOverride = CameraMode.Overview; break;
             }
             if (arg.StartsWith("--seed=") && uint.TryParse(arg[7..], out uint seed)) ArenaSeed = seed;
+            // --skill=cadet (every AI pilot; in the mission: the garrison), --skill=bravo:cadet (one side of a watch match).
+            if (arg.StartsWith("--skill="))
+            {
+                string[] parts = arg[8..].Split(':');
+                if (PilotSkill.Named(parts[^1]) is { } level)
+                {
+                    _skillArgs.Add((parts.Length > 1 ? char.ToUpperInvariant(parts[0][0]) + parts[0][1..].ToLowerInvariant() : null, level));
+                    if (parts.Length == 1) _guardSkill = level;
+                }
+            }
+            // --difficulty=0.7: factor on the damage the player's mech takes in the mission.
+            if (arg.StartsWith("--difficulty=") && float.TryParse(arg[13..], System.Globalization.CultureInfo.InvariantCulture, out float diff)) _difficulty = diff;
             if (arg.StartsWith("--round=") && uint.TryParse(arg[8..], out uint round) && round > 0) _round = round - 1;
             // --bookmark=T writes a bookmark when the battle reaches T seconds (to check that a replay matches the game).
             if (arg.StartsWith("--bookmark=") && float.TryParse(arg[11..], System.Globalization.CultureInfo.InvariantCulture, out float mark)) _bookmarkAt = mark;
@@ -154,6 +172,10 @@ public partial class Main : Node3D
         }
         // He flies a light first (package 01): the mission starts in one unless a chassis was asked for.
         if (_mode == GameMode.Mission && !_modelChosen) _playerModel = MechModel.Sicklefoot;
+        foreach (var watch in new[] { GameMode.Watch1v1, GameMode.Watch2v2, GameMode.WatchLance })
+        foreach (var (side, level) in _skillArgs)
+        foreach (string team in side != null ? new[] { side } : new[] { "Alpha", "Bravo" })
+            _skills[$"{watch}:{team}"] = level;
         StartSession(_mode);
     }
 
@@ -175,7 +197,8 @@ public partial class Main : Node3D
         if (mode == GameMode.Mission)
         {
             // The player's chassis in its own class, with a medium and a heavy on its wing.
-            _mission = new RaidMission(ArenaSeed, new[] { _playerModel, MechModel.Bascinet, MechModel.Harrow }, _aiLead ? Personality.Balanced : null);
+            _mission = new RaidMission(ArenaSeed, new[] { _playerModel, MechModel.Bascinet, MechModel.Harrow }, _aiLead ? Personality.Balanced : null,
+                guards: _guardSkill, difficulty: _difficulty);
             battle = _mission.Battle;
         }
         else if (mode == GameMode.Range)
@@ -295,6 +318,9 @@ public partial class Main : Node3D
     private Dictionary<string, Personality> PersonalitiesOf(GameMode mode) =>
         _personalities.Where(p => p.Key.StartsWith($"{mode}:")).ToDictionary(p => p.Key[($"{mode}:".Length)..], p => p.Value);
 
+    private Dictionary<string, PilotSkill> SkillsOf(GameMode mode) =>
+        _skills.Where(p => p.Key.StartsWith($"{mode}:")).ToDictionary(p => p.Key[($"{mode}:".Length)..], p => p.Value);
+
     /// <summary>
     /// Writes the moment being watched to bookmarks.log in the project folder: enough to play the same battle again
     /// headless (<c>BalanceDiag.Bookmark</c>) or to start the game there (<c>--at</c>).
@@ -303,7 +329,7 @@ public partial class Main : Node3D
     {
         if (!Watching || _selected == null) return;
         var u = _selected.Unit;
-        var mark = new Bookmark(Kind(_mode), MapName, ArenaSeed, _round, _battlefield.Battle.Time, u.Name, u.Position.X, u.Position.Z, PersonalitiesOf(_mode));
+        var mark = new Bookmark(Kind(_mode), MapName, ArenaSeed, _round, _battlefield.Battle.Time, u.Name, u.Position.X, u.Position.Z, PersonalitiesOf(_mode)) { Skills = SkillsOf(_mode) };
         string path = ProjectSettings.GlobalizePath("res://bookmarks.log");
         int n = System.IO.File.Exists(path) ? System.IO.File.ReadAllLines(path).Count(l => l.Trim().Length > 0) + 1 : 1;
         System.IO.File.AppendAllText(path, $"{n} {System.DateTime.Now:yyyy-MM-dd_HH:mm} {mark.Format()}\n");
@@ -325,7 +351,7 @@ public partial class Main : Node3D
         switch (mode)
         {
             case GameMode.Watch1v1 or GameMode.Watch2v2 or GameMode.WatchLance:
-                WatchBattle.Spawn(b, Kind(mode), _round, PersonalitiesOf(mode));
+                WatchBattle.Spawn(b, Kind(mode), _round, PersonalitiesOf(mode), SkillsOf(mode));
                 break;
             case GameMode.Play1v1:
                 Player(0f, z);
@@ -380,6 +406,12 @@ public partial class Main : Node3D
             int i = System.Array.IndexOf(Personality.All, ai.Personality);
             ai.Personality = Personality.All[(i + 1) % Personality.All.Length];
             _personalities[$"{_mode}:{_selected.Unit.Name}"] = ai.Personality;
+        }
+        else if (e.IsAction("cycle_skill") && Watching && _selected?.Unit.Ai is { } pilot)
+        {
+            // Kept for the next rounds and written into bookmarks, like the personality.
+            pilot.Skill = PilotSkill.All[(System.Array.IndexOf(PilotSkill.All, pilot.Skill) + 1) % PilotSkill.All.Length];
+            _skills[$"{_mode}:{_selected.Unit.Name}"] = pilot.Skill;
         }
         else if (e.IsAction("debug_draw")) _gait.Visible = _gaitDebug = !_gait.Visible;
         else if (e.IsAction("ai_overlay"))

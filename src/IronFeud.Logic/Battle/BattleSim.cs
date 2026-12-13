@@ -54,6 +54,12 @@ public sealed class BattleUnit
 
     public HitVolume Volume(MechSection s) => Sim.Pose.HitVolumes[(int)s];
 
+    /// <summary>
+    /// Factor on all damage this unit takes: the difficulty setting for the player's mech (1 = as it comes). Open
+    /// and set from outside; no pilot reads it.
+    /// </summary>
+    public float IncomingDamage = 1f;
+
     /// <summary>The enemy this unit's pilot wants a missile lock on; set by the pilot every tick (null = none).</summary>
     public BattleUnit? LockCandidate;
 
@@ -263,7 +269,7 @@ public sealed class BattleSim
     private readonly DeterministicRng _rng;
 
     public BattleUnit AddUnit(string name, int team, MechChassis chassis, Vector3 position, float heading,
-        Personality? ai = null, MechDamage? damage = null)
+        Personality? ai = null, MechDamage? damage = null, PilotSkill? skill = null)
     {
         int id = Units.Count;
         uint seed = _seed * 7919u + (uint)id * 104729u + 1u;
@@ -271,7 +277,7 @@ public sealed class BattleSim
         sim.Locomotion.Ground = Map;
         sim.Locomotion.Reset(position, heading);
         var unit = new BattleUnit(id, name, team, sim);
-        if (ai != null) unit.Ai = new AiPilot(ai, seed ^ 0x5bd1e995u);
+        if (ai != null) unit.Ai = new AiPilot(ai, seed ^ 0x5bd1e995u) { Skill = skill ?? PilotSkill.Specialist };
         Units.Add(unit);
         return unit;
     }
@@ -350,7 +356,7 @@ public sealed class BattleSim
     public DamageReport ApplyHit(BattleUnit target, MechSection section, float amount, Vector3 point, BattleUnit? attacker,
         Vector3? travel = null, bool countHit = true, WeaponSpec? spec = null)
     {
-        var report = target.Sim.ApplyHit(section, amount, travel, spec);
+        var report = target.Sim.ApplyHit(section, amount * target.IncomingDamage, travel, spec);
         if (report.Ignored) return report;
         // Heat weapons heat the target in proportion to the hit; a particle bolt scrambles its sensors.
         if (spec is { HeatToTarget: > 0f })

@@ -68,7 +68,7 @@ public partial class AiPanel : CanvasLayer
         var dmg = sim.Damage;
         string team = Hex(m.Accent.Lightened(0.35f));
         var sb = new StringBuilder();
-        sb.Append($"[b][color={team}]{u.Name}[/color][/b]  {(ai != null ? ai.Personality.Name : "player")} · {sim.Chassis.Name}\n");
+        sb.Append($"[b][color={team}]{u.Name}[/color][/b]  {(ai != null ? $"{ai.Skill.Name} · {ai.Personality.Name}" : "player")} · {sim.Chassis.Name}\n");
 
         if (u.IsOut) sb.Append(dmg.Status == MechStatus.PilotKilled ? "[color=#ff4a3a]PILOT KILLED[/color]\n" : "[color=#ff4a3a]DESTROYED[/color]\n");
         else if (ai != null)
