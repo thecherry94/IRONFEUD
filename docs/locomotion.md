@@ -105,12 +105,6 @@ elbows.v += 1.6k·armKick·rand(0.7..1.3);
 Applied to pelvis y (×0.09), torso pitch/roll (×0.01/0.015), head, and chase/cockpit camera.
 Tunable "Jank" multiplier. Recoil and hits also add trauma.
 
-## Known gaps to solve in Godot
-- Flat ground only. Next: raycast landing targets onto terrain, and set the pelvis height from the
-  average planted-foot height plus slope pitch/roll.
-- Mid-stride speed changes can shift the predicted landing by a few cm. Fine so far.
-- Mech-vs-geometry collision in the prototype is AABB push-out; use `CharacterBody3D` or a custom capsule sweep.
-
 ## Chassis classes and running (Godot addition)
 All constants above are the web prototype's walker, kept as `MechChassis.Prototype()` (field defaults) and pinned by
 tests. The game's classes run at genre speeds:
@@ -143,8 +137,8 @@ swing lift rises to 0.28·(L1+L2) with an earlier peak (`sin(π·s^0.55)`) so th
 
 `MechChassis.Scale` multiplies the gait's built-in lengths (lift, outward arc, foot pivot lengths, settle threshold,
 pelvis sway/bob, footfall bounce); the rig builds prototype-size meshes and scales the pelvis node.
-Not yet: spring frequencies don't scale with size, the pelvis doesn't drop or bounce for a running flight phase,
-and heavier classes are scaled copies of the same body.
+Springs scale with size and every chassis has its own body plan (`art/chassis/ROSTER.md`); the table above gives the
+class figures. Not yet: the pelvis doesn't drop or bounce for a running flight phase.
 
 ## Leg layouts and models (Godot addition)
 `MechChassis.Create(class, model)`: the **model** is the body plan and look, the **class** sets size, speed, armour.

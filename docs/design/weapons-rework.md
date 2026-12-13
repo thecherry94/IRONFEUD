@@ -1,6 +1,6 @@
 # Weapons rework: mounts, groups, ammo, arm aiming (design, 2026-11-02)
 
-From the genre gap audit (`docs/research/mech-genre/gap-audit.md`): IRONFEUD mechs carry 2 arm weapons + 1 rack,
+From the genre gap audit (`docs/genre-gaps.md`): IRONFEUD mechs carry 2 arm weapons + 1 rack,
 fire each on its own trigger, never run out of ammunition, and aim everything along the torso. Philipp: "yes do the
 weapons rework first" (before the visual redesign, because the bodies are built around their hardpoints).
 

@@ -62,12 +62,13 @@ dotnet test tests/                 # pure-logic unit tests (xUnit)
 # --parade (every design running laps, for gait work), --lineup (every design standing in a row: silhouette check); in game F5-F11.
 # Captures: --autopilot (range, scripted walk, aim sweeping up and down, fires 3-9 s, jumps at 2 / 7 / 12 s if the chassis has jets), --range-demo (range, scripted shooting);
 # --camera=chase|cockpit|orbit|overview; --debug shows gait and hit spheres; --light|--heavy|--assault and --sicklefoot pick the player's class and model (L / M cycle in game);
-# --select=N starts on mech N (Tab order); --orbit=theta,phi,radius fixes the orbit camera (captures);
+# --select=N|name starts on mech N (Tab order) or on a unit by name (Alpha-1); --round=N picks the restart number (line-ups alternate);
+# --at=S starts a watch match S seconds in; B in a watch match writes a bookmark (see "How we work"); --orbit=theta,phi,radius fixes the orbit camera (captures);
 # --map=nml|hills|flat picks the battle map (T cycles; No Man's Land is the default); --seed=N varies it:
 godot --path . --resolution 960x540 --fixed-fps 30 --write-movie /tmp/ironfeud-cap/f.png --quit-after 600 -- --watch=2v2
 dotnet test tests/ --filter AiDuels --logger "console;verbosity=detailed"   # headless AI duel summary
-IRONFEUD_DIAG=1 dotnet test tests/ --filter BalanceDiag.FocusDuel --logger "console;verbosity=detailed"   # AI A/B diagnostics: Lights, LightTrace, LightDoctrineDuel, FocusDuel
-# Mech models (docs/superpowers/specs/2026-12-11-visual-redesign-design.md). MechChassis is the only source of dimensions:
+IRONFEUD_DIAG=1 IRONFEUD_AB=nothing dotnet test tests/ --filter BalanceDiag.Ab --logger "console;verbosity=detailed"   # A/B over 320 battles (see docs/combat-ai.md, "Measuring"); also Lights, LightTrace, Classes, Sight
+# Mech models (docs/design/visual-redesign.md). MechChassis is the only source of dimensions:
 IRONFEUD_RIGEXPORT=1 dotnet test tests/ --filter RigData              # chassis -> art/rigdata/*.json (a test fails when stale)
 tools/blender.sh --background --python art/build.py -- harrow --review --export   # build, validate, review sheets (art/out/harrow/), assets/mechs/harrow.glb
 tools/blender.sh --background --python art/tests/run.py              # mechkit tests, run inside Blender
@@ -86,7 +87,8 @@ src/
     Core/           MathUtil, Rot (Godot-convention quaternions), Spring, DeterministicRng
     Mech/           MechInput, MechChassis (classes), BodyKinematics, GaitController, LegIK, SecondaryMotion,
                     MechPoseSolver, MechLocomotion, MechSim (whole mech), AimSolver; Weapons/, Damage/
-    Battle/         ArenaMap (blocks, cover, rays), BattleSim (headless battle: units, shots, damage, collision)
+    Battle/         ArenaMap (blocks, cover, rays), BattleSim (headless battle: units, shots, damage, collision),
+                    WatchBattle (the watch modes' line-ups, shared with headless replays), Bookmark
     AI/             AiPilot (the prototype's utility AI), Personality
     Audio/          SynthKit (one-shot synthesis), ServoSynth (joint-speed motor whine); pure DSP, no Godot
     Campaign/       (later) the campaign sim
@@ -104,71 +106,52 @@ assets/mechs/       generated <chassis>.glb (committed): rigid parts named <Join
 tools/              blender.sh (pinned official Blender 5.2 LTS outside the repo; the distro build is refused), capture.sh
 scenes/             main.tscn (thin: just the Main script)
 tests/              xUnit project referencing IronFeud.Logic
-docs/               design notes (read on demand); docs/research/mech-genre/report.md = genre research + roadmap
+docs/               STATUS.md (current state), locomotion.md, combat-ai.md (how it works now), genre-gaps.md,
+                    design/ (agreed designs), packages/ (work packages), history/ (dated records, measurements),
+                    research/mech-genre/report.md (genre research)
 reference/web-prototype/   working three.js prototypes; the behavioral source of truth for feel
 ```
 Logic uses `System.Numerics` in Godot's axis convention, so conversion is a plain field copy (`GodotConv`).
 Semantic angles (pitch + = down, roll + = lean right) become Godot Euler angles only in `MechPoseSolver`.
 
-## Roadmap (vertical slice first; don't build content before the loop is fun)
-1. Port the walker: rig + gait + IK + springs, driven by keyboard/mouse. Must match the prototype's feel.
-2. Weapons (cannon projectile, hitscan laser), heat, convergence on torso aim, recoil.
-3. Damage model per section (torso, arms carry weapons, legs → speed cap), wreck state.
-4. Arena with cover + the utility AI from the prototype, spectator/debug camera and overlay.
-5. Terrain: raycast foot placement + hip height/slope adaptation (the prototype assumes flat ground).
-6. Audio: layered footfalls, procedural servo whine from joint velocity, comms-filtered warning voice.
-Then: more weapons, mech classes, missions.
+## Where things stand
+`docs/STATUS.md` is the one place for the current state: what exists, the work package in progress, what is frozen
+and what is parked. Read it at the start of every session and update it at the end of every package. Do not write
+status or history into this file.
 
-**Status (2026-10-31):** steps 1-5 done, plus the pulled-forward "mech classes" item: four weight classes at genre
-speeds (light 130 / medium 80 / heavy 60 / assault 40 km/h) with a running gait, two body models (Bascinet biped,
-Sicklefoot digitigrade), a weapon roster with class loadouts, class roles in the AI, and a No Man's Land arena.
-Since then (2026-11-01): audio (synthesised placeholders), burning/pulse lasers, facing armour, jump jets + jump AI,
-stabilised weapons, weapon ranges (optimal -> zero at max), missiles (rocket pod / strike rack / guided arc missiles)
-and point defense, support calls, symmetric maps, armour over fragile internal structure (critical effects),
-sensor-lock scans shared per lance (the AI decides on enemy state only from scans), machine guns / flamethrower /
-incendiary cannon / particle cannon with per-model loadouts, heat shutdowns, signature by size, designator marks
-(lights) and ECM (Sicklefoot light), a tiny recessed cockpit, Bascinet shoulder cover plates, arc missiles steering on
-a 1 s lock track (a weaving light shakes them) with missile evasion, steering that sees low/sunken blocks and wrecks
-and keeps to one detour side (no more mechs stuck on block corners). A restart after a heat shutdown flushes the
-coolant (no more flamer stun-locks). 2026-11-02: dedicated chassis per class (design: docs/superpowers/specs/2026-11-02-dedicated-chassis-design.md;
-research: docs/research/mech-genre/report.md): Sicklefoot and Bodkin lights, Bascinet (ex-"Hauberk", a BattleTech
-name) and Brigandine mediums, Harrow heavy, Barbican assault; chassis = body + class stats + loadout + design
-quirks; springs scale with size; twist range narrows with weight; running hot (0.6-1) costs speed and aim; stability
-and impact (heavy shells stagger); ECM degrades instead of blocking; side torsos and separate legs (8 damage
-sections; design: docs/superpowers/specs/2026-11-02-side-torsos-and-legs-design.md); the weapons rework (design:
-docs/superpowers/specs/2026-11-02-weapons-rework-design.md): loadouts as hardpoint mounts with 5-6 weapons per mech,
-ammunition with cook-off, weapon groups (alpha/chain) and a HUD weapon panel, arm weapons aiming in a cone faster than
-the torso. Genre gaps still open: docs/research/mech-genre/gap-audit.md. 2026-12-12, visual redesign (branch visual-redesign,
-docs/superpowers/specs/2026-12-11-visual-redesign-design.md): Harrow is the first modelled chassis (Blender build
-script -> rigid parts on the rig joints, painted by vertex masks), with weapon models that pivot on their mounts to
-hold the aim line (WeaponGimbal; the muzzle swings with them), section loss on the model (arms come off, torsos and
-legs strip to the frame, debris, wound smoke, sparks, severed cables, a jolt), hit marks (molten beam tracks that
-cool, holes, blast marks), unit numbers, missiles launching from the launcher tubes, and hit boxes fitted to the
-model (BodyBoxes; side torsos carry the shoulder housings' armour). The other five chassis are still boxes.
-Later the same day Philipp rejected the look of those first models as too alike and the roster was re-planned as a
-set (rules and freedoms: art/chassis/ROSTER.md): seven chassis, one body plan each, own weapon placement
-(`MechChassis.Place` / `Move`, a `Centre` hardpoint), a seventh chassis (Pavise, heavy walker pod), and a silhouette
-check between every pair (`python3 art/roster.py`). All seven are in the game as rough blockouts (grey masses with
-the paint shader; hit volumes provisional, the new per-chassis loadouts and moving parts not built). Next: his
-verdict on the set in the engine, then detailing one chassis at a time, hit boxes, loadouts, balance. 2026-12-12 (later), balance and AI after the roster
-(docs/combat-ai.md, "Target focus and the light's plan"): armour factor per class and small weapons up; pilots hold a
-primary target (switch margin, steadier lance call, guns free for targets of opportunity: 13 -> 6-8 target changes a
-minute); lights fight to a plan (loiter, harass, strike, break off; survival 28 -> 53 % against the old light);
-heavies and assaults turn slower and the assault carries a second big gun. Direction: a strong class AI per weight
-class first, specialisations (light scout / flanker / support, ...) later as a layer on top. The session then stopped for a discussion of direction: read docs/retrospective-2026-12-12.md before resuming balance or AI work. Open items: lights' rear damage is still under 10 % (the distraction is the value: measure it at lance level), the other three class AIs, AI pilot skill levels (Philipp: "novice,
-cadet, soldier, specialist, veteran, or something like that"; the AI currently out-shoots a human player), lights land few kills since the loadout rework
-(0.38/game; missions and scouting should give them jobs), ammunition rarely runs dry in arena fights, falls, melee and stumble steps (capture point), lancemate orders,
-chassis data files / `.tres` for editor tuning, heavies still lead kills in lances (80 games: ~1.0/game vs
-0.4-0.7), the siege cannon is the top killer of flamer lights, light counterplay
-at range (re-measure: firing now reveals a light at full size), squad tactics (2v2+ pick cover independently),
-real sounds for the new weapons.
+## How we work (agreed 2026-12-13, after `docs/history/2026-12-12-retrospective.md`)
+The unit of work is a **package** (`docs/packages/`, template in its README): one goal Philipp has agreed to, what he
+will look at when it is done, and when to stop. Inside a package, work autonomously. Between packages, stop.
+- **No package, no code.** A new idea that is not in the current package goes on the parked list in `docs/STATUS.md`.
+- **Every package ends in something to look at**: a command that starts the game at the right moment, a bookmark
+  (below) or a short capture, plus at most a few lines of numbers. His verdict closes the package, not a test result.
+- **Stop and ask** when: the package is done; two ideas on the same problem were refuted; the work wants to leave
+  the package's scope; a decision is about taste (looks, feel, what a class should do).
+- **Behaviour before code.** What a class or a mission should visibly do is written down and agreed first
+  (`docs/design/`), with the two or three numbers that show it.
+- **Frozen things stay frozen** (list in `docs/STATUS.md`). Do not tune what is about to move: balance numbers wait
+  for settled models, hit volumes and loadouts.
+- **One session per package** where possible. Long sessions lose detail at every context compaction.
+- **Bookmarks connect his eyes to the numbers.** In a watch match B writes map, seed, time and the selected mech to
+  `bookmarks.log` (git-ignored). Replay one with `IRONFEUD_DIAG=1 IRONFEUD_BOOKMARK=<n> dotnet test tests/ --filter
+  BalanceDiag.Bookmark` (a trace of that mech around that moment). In the other direction, hand him
+  `godot --path . -- --watch=lance --map=.. --seed=.. --select=.. --at=<seconds>` instead of a table.
+- Designs go to `docs/design/`, packages to `docs/packages/`, dated records to `docs/history/` (not `docs/superpowers/`).
 
-## Working agreements for Claude Code
+## Evidence (for AI and balance)
+- One second-by-second trace of the unit in question before any behaviour change. Causes come from traces, not ideas.
+- A behaviour is judged by its role measures (written in its design) and by Philipp watching it. Win rate in a
+  symmetric battle is only a check that nothing got worse.
+- Keep-or-drop needs an A/B of 320 battles with the no-change control (`BalanceDiag.Ab`); state the noise (about ±18
+  wins at 320, ±9 at 80) with every result. Under that, say "not measured", not "won" or "lost".
+
+## Working agreements for code
 - Small, reviewable commits; one concern per commit. Run `dotnet build IRONFEUD.sln` and the tests before saying done.
+- Check `dotnet test` by its exit code / summary line before committing, never by chaining on piped output.
 - When tuning feel, expose constants via `[Export]` or a `Resource` (e.g. a chassis `.tres`) rather than hard-coding.
 - When behavior differs from the prototype, say so explicitly and explain why.
 - Debug visualisation is a first-class feature: every AI decision and gait target should be drawable.
-- Check `dotnet test` by its exit code / summary line before committing, never by chaining on piped output.
+- Commit when a step is green; push only when asked.
 
 ## Lessons learned (read before changing locomotion, AI or balance)
 - **Measure before fixing, then pin it.** Every "looks janky / feels wrong" report so far had a measurable cause

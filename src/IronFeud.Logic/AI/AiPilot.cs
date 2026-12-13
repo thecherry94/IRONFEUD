@@ -14,7 +14,7 @@ public enum AiAction { Engage, Cool, Flank, Retreat, Search }
 /// <summary>
 /// What a mech is for in a team, from its weight class: lights skirmish (never park, circle and weave, hard to track),
 /// mediums fight from cover but relocate when hit or after 8-12 s on a spot, heavies hold a line from hull-down spots,
-/// assaults anchor it and save their big guns for clean shots.
+/// assaults anchor it (the pilot treats the two alike so far: they differ through their chassis).
 /// </summary>
 public enum AiRole { Skirmisher, Flex, Line, Anchor }
 
@@ -209,7 +209,7 @@ public sealed partial class AiPilot
 
     /// <summary>
     /// Lights and mediums with a guided salvo inbound: flat out, weaving hard, no hops. The missiles steer on a track
-    /// refreshed every half second, so a mech that keeps changing direction makes them dive on where it would have
+    /// refreshed once a second, so a mech that keeps changing direction makes them dive on where it would have
     /// been (a hop's ballistic arc is the easiest course of all to predict).
     /// </summary>
     public bool Evading { get; private set; }

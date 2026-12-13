@@ -448,7 +448,7 @@ public sealed class BattleSim
                 // Top attack: stay high over the target's area (aim above it by half the remaining ground distance,
                 // 20-120 m) and dive steeply only at the end. A direct line came in at ~13° and buried itself in the
                 // crest in front of hull-down targets. The dive (last 90 m) turns at twice the cruise rate.
-                // It steers on the lock's track, refreshed every half second, extrapolated in a straight line: a
+                // It steers on the lock's track, refreshed once a second, extrapolated in a straight line: a
                 // target holding its course (or too slow to leave it) is hit; one that keeps turning makes the
                 // salvo dive on where it would have been. With a perfect track every tick they hit lights 74 %.
                 if (m.TrackAge >= MissileTrackInterval)

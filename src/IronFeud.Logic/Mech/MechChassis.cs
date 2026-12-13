@@ -201,8 +201,8 @@ public sealed class MechChassis
     public bool Designator;
 
     /// <summary>
-    /// Carries an ECM jammer: enemies inside its bubble can't lock or scan, and its lance inside it can't be locked
-    /// unless marked (see <see cref="Battle.BattleSim.Jammed"/>). The Sicklefoot light carries one.
+    /// Carries an ECM jammer: it degrades, never blocks. Enemies inside its bubble lock slower, see less far on radar
+    /// and share sightings late, and everyone near learns where the jammer is (see <see cref="Battle.BattleSim.Jammed"/>). The Sicklefoot light carries one.
     /// </summary>
     public bool Ecm;
 
