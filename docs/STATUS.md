@@ -8,8 +8,9 @@ The one place for the current state. Updated at the end of every work package. H
 everything so far was tuned in a symmetric 4 v 4 deathmatch, where lights have no job and bigger is better.
 
 **Package in progress:** `docs/packages/01-first-mission.md` (two-site raid, agreed 2026-12-13). The first
-playable version is built and **waits for Philipp to fly it** (`godot --path . -- --mission=raid`); nothing in it
-is tuned, by agreement. `docs/design/class-behaviour.md` is agreed; no class AI is built from it in this package.
+playable version is built and he has flown it (2026-12-13, notes in the package): camera and aim were fixed, packages
+02 and 03 came out of it. **Waits for his verdict** on the question it asks: did the chassis change how he had to
+play (`godot --path . -- --mission=raid`). The mission is not tuned, by agreement. `docs/design/class-behaviour.md` is agreed; no class AI is built from it in this package.
 
 **Also in progress:** `docs/packages/02-pilot-skill.md` (agreed 2026-12-13): pilots with five skill levels that
 make their mistakes at the barrel, and an open difficulty factor on damage to the player (at 1.0). Built; **waits

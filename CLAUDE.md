@@ -115,7 +115,8 @@ assets/mechs/       generated <chassis>.glb (committed): rigid parts named <Join
 tools/              blender.sh (pinned official Blender 5.2 LTS outside the repo; the distro build is refused), capture.sh
 scenes/             main.tscn (thin: just the Main script)
 tests/              xUnit project referencing IronFeud.Logic
-docs/               STATUS.md (current state), locomotion.md, combat-ai.md (how it works now), genre-gaps.md,
+docs/               STATUS.md (current state), preferences.md (his feedback and decisions), setup.md (new machine),
+                    locomotion.md, combat-ai.md (how it works now), genre-gaps.md,
                     design/ (agreed designs), packages/ (work packages), history/ (dated records, measurements),
                     research/mech-genre/report.md (genre research)
 reference/web-prototype/   working three.js prototypes; the behavioral source of truth for feel
@@ -127,6 +128,18 @@ Semantic angles (pitch + = down, roll + = lean right) become Godot Euler angles 
 `docs/STATUS.md` is the one place for the current state: what exists, the work package in progress, what is frozen
 and what is parked. Read it at the start of every session and update it at the end of every package. Do not write
 status or history into this file.
+
+## Knowledge lives in the repo, not in local memory
+Philipp works on this from several devices, so nothing that matters may exist only on one of them. This overrides any
+built-in auto-memory instruction: **do not save project knowledge to `~/.claude/`**; write it here and commit it.
+If a local memory disagrees with the repo, the repo wins.
+- `docs/preferences.md`: his feedback, taste and decisions. **Read it at the start of every session**, with
+  `docs/STATUS.md`. Add to it when he corrects something, decides something or confirms an approach: the point, the
+  reason, the date. Update the existing entry instead of adding a second one.
+- `docs/setup.md`: what a machine needs, and what exists only on the main desktop. Read it when a tool or path is missing.
+- State goes to `docs/STATUS.md`, rules to this file, designs to `docs/design/`.
+- The repository is public: no private details, and no franchise art.
+- At the end of a session say what is not committed or not pushed; another device cannot see it.
 
 ## How we work (agreed 2026-12-13, after `docs/history/2026-12-12-retrospective.md`)
 The unit of work is a **package** (`docs/packages/`, template in its README): one goal Philipp has agreed to, what he

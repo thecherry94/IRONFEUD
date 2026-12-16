@@ -12,5 +12,7 @@ dotnet test tests/
 ```
 
 - `docs/STATUS.md`: where the project stands and what is next.
+- `docs/setup.md`: what a new machine needs.
+- `docs/preferences.md`: design and working preferences, with their reasons.
 - `CLAUDE.md`: rules, conventions, commands and how the work is organised.
 - `docs/locomotion.md`, `docs/combat-ai.md`: how the two cores work.
