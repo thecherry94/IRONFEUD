@@ -4,7 +4,6 @@ Everything needed to continue is in the repository. What is not in git is listed
 
 ```bash
 git clone git@github.com:thecherry94/IRONFEUD.git && cd IRONFEUD
-git switch visual-redesign            # the working branch; docs/STATUS.md names the current one
 dotnet build IRONFEUD.sln
 dotnet test tests/
 godot --path . --headless --import    # once after cloning, and after new assets: .godot/ is not in git

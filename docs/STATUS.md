@@ -27,7 +27,8 @@ heavy and assault are nearly level), hit feedback for the player, the reticles' 
 **Open with Philipp:** his favourite and disliked mech designs with reasons, and paint-overs on line-up captures
 (asked 2026-12-13 for the "meh" blockouts; he asked to be reminded).
 
-**Branch:** `visual-redesign` (the name is historical; it carries everything since 2026-12-11).
+**Branch:** `main`. `visual-redesign` was merged into it on 2026-12-16 and is no longer used; the redesign itself is
+about half done (the roster is at blockout).
 
 ## Frozen until the first mission is played
 
